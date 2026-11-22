@@ -50,3 +50,4 @@ service_account.json
 !/prisma/migrations/
 !/prisma/migrations/**
 
+/simulador

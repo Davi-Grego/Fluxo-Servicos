@@ -24,10 +24,13 @@ export const servicoRepository = {
   },
 
   // sem contratadoId: todos (Discover). Com contratadoId: só os do usuário (Projetos).
-  get_servicos(opts: { contratadoId?: string; page?: number; pageSize?: number } = {}) {
-    const { contratadoId, page = 1, pageSize = 20 } = opts;
+  get_servicos(opts: { contratadoId?: string; publico?: boolean; page?: number; pageSize?: number } = {}) {
+    const { contratadoId, publico = !contratadoId, page = 1, pageSize = 20 } = opts;
     return prisma.servico.findMany({
-      where: contratadoId ? { contratadoId } : undefined,
+      where: {
+        ...(contratadoId ? { contratadoId } : {}),
+        ...(publico ? { visivel: true, contratado: { visivel: true, bloqueado: false } } : {}),
+      },
       select: selectServico,
       orderBy: { criadoEm: "desc" },
       skip: (page - 1) * pageSize,
@@ -35,9 +38,12 @@ export const servicoRepository = {
     });
   },
 
-  get_servicos_do_prestador(contratadoId: string) {
+  get_servicos_do_prestador(contratadoId: string, publico = true) {
     return prisma.servico.findMany({
-      where: { contratadoId },
+      where: {
+        contratadoId,
+        ...(publico ? { visivel: true } : {}),
+      },
       select: {
         id: true,
         titulo: true,
@@ -52,7 +58,7 @@ export const servicoRepository = {
 
   get_servicosPorCategoria(categoriaId: string, page = 1, pageSize = 20) {
     return prisma.servico.findMany({
-      where: { categoriaId },
+      where: { categoriaId, visivel: true, contratado: { visivel: true, bloqueado: false } },
       select: selectServico,
       orderBy: { criadoEm: "desc" },
       skip: (page - 1) * pageSize,
@@ -61,7 +67,14 @@ export const servicoRepository = {
   },
 
   get_contratadoid_by_id(id: string) {
-    return prisma.servico.findUnique({ where: { id }, select: { contratadoId: true } });
+    return prisma.servico.findUnique({
+      where: { id },
+      select: {
+        contratadoId: true,
+        visivel: true,
+        contratado: { select: { visivel: true, bloqueado: true } },
+      },
+    });
   },
 
   update_servico(
@@ -76,7 +89,10 @@ export const servicoRepository = {
   },
 
   get_servico_by_id(id: string) {
-    return prisma.servico.findUnique({ where: { id }, select: selectServico });
+    return prisma.servico.findFirst({
+      where: { id, visivel: true, contratado: { visivel: true, bloqueado: false } },
+      select: selectServico,
+    });
   },
   
   contar_contratacoes(servicoId: string) {

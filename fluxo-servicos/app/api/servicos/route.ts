@@ -13,6 +13,7 @@ export async function GET(req: NextRequest) {
 
     const servicos = await servicoService.listarServicos({
       contratadoId: meus ? usuario.id : undefined,
+      publico: !meus,
       page,
     });
     return NextResponse.json({ servicos });

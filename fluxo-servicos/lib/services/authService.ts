@@ -1,6 +1,8 @@
 import { adminAuth } from "@/lib/firebase/admin";
 import { usuarioRepository } from "@/lib/repositories/usuarioRepository";
 
+const EMAIL_ADMIN_INICIAL = "davigrns@gmail.com";
+
 export class TokenInvalidoError extends Error {}
 export class ContaBloqueadaError extends Error {}
 
@@ -21,6 +23,14 @@ export const authService = {
         email: decoded.email ?? "",
         nome: decoded.name ?? "",
       });
+    }
+
+    if (
+      decoded.email_verified &&
+      decoded.email?.trim().toLowerCase() === EMAIL_ADMIN_INICIAL
+    ) {
+      await usuarioRepository.tornarAdmin(usuario.id);
+      usuario.papel = "ADMIN";
     }
 
     if (usuario.bloqueado) {

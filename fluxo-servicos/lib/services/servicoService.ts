@@ -14,12 +14,12 @@ export const servicoService = {
     return servicoRepository.create_servico({ ...dados, titulo: dados.titulo.trim() });
   },
 
-  listarServicos(opts: { contratadoId?: string; page?: number; pageSize?: number } = {}) {
+  listarServicos(opts: { contratadoId?: string; publico?: boolean; page?: number; pageSize?: number } = {}) {
     return servicoRepository.get_servicos(opts);
   },
 
-  listarDoPrestador(usuarioId: string) {
-    return servicoRepository.get_servicos_do_prestador(usuarioId);
+  listarDoPrestador(usuarioId: string, publico = true) {
+    return servicoRepository.get_servicos_do_prestador(usuarioId, publico);
   },
 
   obterServicoPorId(servicoId: string) {
@@ -59,5 +59,8 @@ export const servicoService = {
 async function garantirDono(usuarioId: string, servicoId: string) {
   const servico = await servicoRepository.get_contratadoid_by_id(servicoId);
   if (!servico) throw new NaoEncontradoError("Serviço não encontrado");
+  if (!servico.visivel || !servico.contratado.visivel || servico.contratado.bloqueado) {
+    throw new NaoEncontradoError("Serviço não encontrado");
+  }
   if (servico.contratadoId !== usuarioId) throw new NaoAutorizadoError("Você não é o dono desse serviço");
 }

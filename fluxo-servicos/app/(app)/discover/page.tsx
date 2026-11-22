@@ -15,6 +15,7 @@ export default function DiscoverPage() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [categoriaAtiva, setCategoriaAtiva] = useState<string | null>(null);
+  const [termoBusca, setTermoBusca] = useState("");
   const [contratandoId, setContratandoId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,9 +33,17 @@ export default function DiscoverPage() {
     return Array.from(mapa, ([id, nome]) => ({ id, nome }));
   }, [servicos]);
 
-  const visiveis = categoriaAtiva
-    ? servicos.filter((s) => s.categoria.id === categoriaAtiva)
-    : servicos;
+  const visiveis = useMemo(() => {
+    const termo = normalizar(termoBusca.trim());
+    return servicos.filter((servico) => {
+      const correspondeCategoria =
+        categoriaAtiva === null || servico.categoria.id === categoriaAtiva;
+      const textoServico = normalizar(
+        `${servico.titulo} ${servico.descricao} ${servico.categoria.nome} ${servico.contratado.nome}`,
+      );
+      return correspondeCategoria && (!termo || textoServico.includes(termo));
+    });
+  }, [servicos, categoriaAtiva, termoBusca]);
 
   async function contratar(servico: Servico) {
     if (contratandoId !== null) return;
@@ -59,6 +68,17 @@ export default function DiscoverPage() {
         <p className="mt-1 text-sm text-[#314c53]/70">Serviços disponíveis para contratação</p>
       </header>
 
+      <label className="mt-6 block max-w-xl text-sm font-medium text-[#314c53]">
+        Pesquisar serviços
+        <input
+          type="search"
+          value={termoBusca}
+          onChange={(event) => setTermoBusca(event.target.value)}
+          placeholder="Busque por serviço, categoria ou prestador"
+          className="mt-2 w-full rounded-xl border border-[#314c53]/20 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-[#314c53]/40 focus:border-[#5a7f78]"
+        />
+      </label>
+
       {categorias.length > 0 && (
         <div className="mt-6 flex flex-wrap gap-2">
           <Chip ativo={categoriaAtiva === null} onClick={() => setCategoriaAtiva(null)}>
@@ -77,7 +97,11 @@ export default function DiscoverPage() {
       {carregando ? (
         <p className="mt-10 text-sm text-[#314c53]/60">Carregando serviços...</p>
       ) : visiveis.length === 0 ? (
-        <p className="mt-10 text-sm text-[#314c53]/60">Nenhum serviço disponível ainda.</p>
+        <p className="mt-10 text-sm text-[#314c53]/60">
+          {termoBusca.trim() || categoriaAtiva
+            ? "Nenhum serviço corresponde à busca e aos filtros selecionados."
+            : "Nenhum serviço disponível ainda."}
+        </p>
       ) : (
         <section className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {visiveis.map((s) => (
@@ -89,6 +113,10 @@ export default function DiscoverPage() {
       )}
     </main>
   );
+}
+
+function normalizar(texto: string) {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
 function Chip({

@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/firebase/AuthProvider";
 import NotificacoesDropdown from "./NotificacoesDropdown"; // ADICIONADO AQUI
 
-type Props = { usuario: { nome: string; email: string } };
+type Props = { usuario: { nome: string; email: string; papel: string } };
 
 const navItems = [
   { href: "/discover", label: "Descobrir" },
@@ -54,7 +54,7 @@ export function Sidebar({ usuario }: Props) {
         </Link>
 
         <nav className="mt-8 flex flex-col gap-1">
-          {navItems.map((item) => {
+          {[...navItems, ...(usuario.papel === "ADMIN" ? [{ href: "/admin", label: "Administração" }] : [])].map((item) => {
             const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link

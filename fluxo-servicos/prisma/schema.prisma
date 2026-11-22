@@ -35,6 +35,7 @@ model Usuario {
   papel       Papel
   bloqueado   Boolean   @default(false)
   bloqueadoEm DateTime?
+  visivel     Boolean   @default(true)
   criadoEm    DateTime  @default(now())
 
   perfil            Perfil?
@@ -86,6 +87,7 @@ model Servico {
   titulo       String
   descricao    String
   preco        Float
+  visivel      Boolean   @default(true)
   criadoEm     DateTime  @default(now())
 
   contratacoes Contratacao[]

@@ -1,6 +1,7 @@
 import { NaoEncontradoError, RegraDeNegocioError } from "@/lib/errors";
 import { lerImagem } from "@/lib/files/imagem";
 import { projetoPortfolioRepository } from "@/lib/repositories/projetoPortfolioRepository";
+import { usuarioRepository } from "@/lib/repositories/usuarioRepository";
 
 function validarTexto(valor: unknown, campo: string, maximo: number) {
   if (typeof valor !== "string") {
@@ -50,6 +51,10 @@ export const projetoPortfolioService = {
   },
 
   async obterImagem(usuarioId: string, projetoId: string) {
+    const usuario = await usuarioRepository.get_visibilidade(usuarioId);
+    if (!usuario || usuario.bloqueado || !usuario.visivel) {
+      throw new NaoEncontradoError("Imagem não encontrada.");
+    }
     const projeto = await projetoPortfolioRepository.obterImagem(usuarioId, projetoId);
     if (!projeto?.imagem || !projeto.imagemMimeType) {
       throw new NaoEncontradoError("Imagem não encontrada.");

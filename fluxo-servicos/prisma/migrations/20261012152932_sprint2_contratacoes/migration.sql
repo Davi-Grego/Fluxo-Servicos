@@ -1,4 +1,4 @@
-/*
+q22222/*
   Warnings:
 
   - A unique constraint covering the columns `[contratacaoId,autorId]` on the table `Avaliacao` will be added. If there are existing duplicate values, this will fail.

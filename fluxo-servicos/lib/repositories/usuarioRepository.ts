@@ -22,7 +22,38 @@ export const usuarioRepository = {
   get_perfil_publico(id: string) {
     return prisma.usuario.findUnique({
       where: { id },
-      select: { id: true, nome: true, email: true, papel: true, criadoEm: true },
+      select: {
+        id: true,
+        nome: true,
+        email: true,
+        papel: true,
+        criadoEm: true,
+        bloqueado: true,
+        visivel: true,
+      },
+    });
+  },
+
+  get_visibilidade(id: string) {
+    return prisma.usuario.findUnique({
+      where: { id },
+      select: { bloqueado: true, visivel: true },
+    });
+  },
+
+  tornarAdmin(id: string) {
+    return prisma.usuario.update({
+      where: { id },
+      data: { papel: "ADMIN" },
+      select: { id: true, papel: true },
+    });
+  },
+
+  definirVisibilidade(id: string, visivel: boolean) {
+    return prisma.usuario.update({
+      where: { id },
+      data: { visivel },
+      select: { id: true, visivel: true },
     });
   },
 

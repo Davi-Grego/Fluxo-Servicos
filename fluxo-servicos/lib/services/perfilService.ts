@@ -78,20 +78,27 @@ export const perfilService = {
     return formatarPerfil(usuarioId, perfil);
   },
 
-  async obterPerfilPublico(usuarioId: string) {
+  async obterPerfilPublico(usuarioId: string, visualizadorId?: string) {
     const usuario = await usuarioRepository.get_perfil_publico(usuarioId);
     if (!usuario) throw new NaoEncontradoError("Perfil não encontrado.");
+    if ((usuario.bloqueado || !usuario.visivel) && visualizadorId !== usuarioId) {
+      throw new NaoEncontradoError("Perfil não encontrado.");
+    }
 
     const [perfil, servicos, projetos, avaliacoes, avaliacao] = await Promise.all([
       perfilRepository.get_perfil_publico_by_usuarioId(usuarioId),
-      servicoService.listarDoPrestador(usuarioId),
+      servicoService.listarDoPrestador(usuarioId, visualizadorId !== usuarioId),
       projetoPortfolioService.listar(usuarioId),
       avaliacaoService.listarRecebidas(usuarioId),
       avaliacaoService.obterMedia(usuarioId),
     ]);
 
     return {
-      ...usuario,
+      id: usuario.id,
+      nome: usuario.nome,
+      email: usuario.email,
+      papel: usuario.papel,
+      criadoEm: usuario.criadoEm,
       bio: perfil?.bio ?? null,
       fotoUrl: perfil?.fotoMimeType ? `/api/perfil/${usuarioId}/foto` : perfil?.fotoUrl ?? null,
       telefone: perfil?.telefone ?? null,
@@ -104,6 +111,10 @@ export const perfilService = {
   },
 
   async obterFoto(usuarioId: string) {
+    const usuario = await usuarioRepository.get_visibilidade(usuarioId);
+    if (!usuario || usuario.bloqueado || !usuario.visivel) {
+      throw new NaoEncontradoError("Foto não encontrada.");
+    }
     const perfil = await perfilRepository.get_foto_by_usuarioId(usuarioId);
     if (!perfil?.fotoConteudo || !perfil.fotoMimeType) {
       throw new NaoEncontradoError("Foto não encontrada.");

@@ -53,6 +53,14 @@ A aplicação tem como objetivo conectar usuários que precisam contratar servi�
 - O menu expõe links de `/`, `/projetos`, `/mensagens`, `/salvos` e `/perfil`.
 - A navegação conecta com o `usePathname` para destacar o item ativo.
 
+### Administração
+
+- O painel em `/admin` e suas APIs exigem o papel `ADMIN`; o servidor verifica a permissão em cada requisição.
+- A conta Firebase verificada `davigrns@gmail.com` é promovida automaticamente a administradora ao sincronizar o login. Novos administradores podem ser promovidos pelo painel.
+- Administradores podem revisar e atualizar denúncias, consultar usuários não bloqueados e suas movimentações recentes, ocultar perfis e controlar a visibilidade de cada serviço.
+- Perfis e serviços ocultos não aparecem nas consultas públicas, nos detalhes ou em novas contratações. O painel ainda permite torná-los visíveis novamente.
+- Execute `npx prisma migrate dev` para aplicar a migração de visibilidade e gerar os campos usados pelo painel.
+
 ## Estrutura de pastas
 
 ```text
