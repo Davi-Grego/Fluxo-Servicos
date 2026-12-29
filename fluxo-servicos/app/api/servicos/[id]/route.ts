@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { servicoService } from "@/lib/services/servicoService";
 import { getUsuarioAutenticado } from "@/lib/auth/getUsuarioAutenticado";
 import { tratarErro } from "@/lib/http/tratarErro";
-import { prisma } from "@/lib/prisma";
 import { avaliacaoService } from "@/lib/services/avaliacaoService";
 
 type Params = { params: Promise<{ id: string }> };
@@ -17,13 +16,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       return NextResponse.json({ error: "Serviço não encontrado" }, { status: 404 });
     }
 
-    // 1. Busca os dados reais
-    const prestador = await prisma.usuario.findUnique({
-      where: { id: servico.contratadoId },
-      select: { id: true, nome: true }
-    });
-
-    // 2. Busca a média
+    const prestador = servico.contratado;
     const prestadorStats = await avaliacaoService.obterMedia(servico.contratadoId);
 
     // CORREÇÃO: Envolver a resposta dentro de "servico" para o frontend mapear perfeitamente
@@ -52,7 +45,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 }
 
-// RF05 — excluir (só o dono, e só se não tiver contratações)
+// RF05 — retirar a oferta (só o dono)
 export async function DELETE(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;

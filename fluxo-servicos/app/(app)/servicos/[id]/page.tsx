@@ -8,7 +8,15 @@ import { apiFetch } from "@/lib/api/client";
 import { useAuth } from "@/lib/firebase/AuthProvider";
 import DenunciaModal from "@/components/DenunciaModal";
 
+import { urlAcompanhamento } from "@/lib/api/contratacoes";
+import type { Contratacao, Opcao, Unidade } from "@/lib/api/types";
+import { formatarPreco } from "@/lib/format";
+import { unidades } from "@/lib/fluxo";
+
 type ServicoDetalhes = {
+  unidade: Unidade;
+  adicionais: Opcao[];
+  precoCentavos: number;
   id: string;
   titulo: string;
   descricao: string;
@@ -28,6 +36,8 @@ export default function ServicoDetalhesPage() {
   const [carregando, setCarregando] = useState(true);
   const [contratando, setContratando] = useState(false);
   const [modalDenuncia, setModalDenuncia] = useState(false);
+  const [quantidade, setQuantidade] = useState(1);
+  const [adicionais, selecionar] = useState<string[]>([]);
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -46,11 +56,11 @@ export default function ServicoDetalhesPage() {
     setErro("");
     
     try {
-      await apiFetch("/api/contratacoes", {
+      const { contratacao } = await apiFetch<{ contratacao: Contratacao }>("/api/contratacoes", {
         method: "POST",
-        body: JSON.stringify({ servicoId: servico.id }),
+        body: JSON.stringify({ servicoId: servico.id, adicionais, quantidade, totalEsperado: total }),
       });
-      router.push("/contratacoes"); // Manda pro painel de Em Andamento
+      router.push(urlAcompanhamento(servico.id, contratacao.id));
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : "Erro ao contratar");
       setContratando(false);
@@ -62,26 +72,29 @@ export default function ServicoDetalhesPage() {
 
   const ehDono = usuario?.id === servico.contratadoId;
 
+  const total = quantidade * servico.precoCentavos +
+    servico.adicionais.reduce((v, a) => v + (adicionais.includes(a.id) ? a.precoCentavos : 0), 0);
+
   return (
-    <main className="mx-auto max-w-4xl px-8 py-10 font-mono">
+    <main className="mx-auto max-w-4xl px-4 py-6 sm:px-8 sm:py-10 font-mono">
       <button onClick={() => router.back()} className="flex items-center gap-2 text-sm text-[#314c53] hover:text-[#010300] mb-8">
         <ArrowLeft className="w-4 h-4" /> Voltar
       </button>
 
       <div className="bg-white border border-[#314c53]/10 rounded-2xl overflow-hidden shadow-sm">
         {/* Banner/Header */}
-        <div className="bg-[#314c53] p-8 text-[#f7f8fc]">
+        <div className="bg-[#314c53] p-4 sm:p-8 text-[#f7f8fc]">
           {servico.categoria && (
             <span className="inline-block px-3 py-1 bg-[#f7f8fc]/10 text-[#bbdec6] text-[10px] font-bold uppercase tracking-wider rounded-full mb-4">
               {servico.categoria.nome}
             </span>
           )}
-          <h1 className="text-3xl font-black mb-4">{servico.titulo}</h1>
+          <h1 className="text-2xl sm:text-3xl font-black mb-4">{servico.titulo}</h1>
           <p className="text-lg opacity-90 max-w-2xl">{servico.descricao}</p>
         </div>
 
         {/* Informações de Contratação */}
-        <div className="p-8 grid md:grid-cols-2 gap-12">
+        <div className="grid gap-6 p-4 sm:p-8 md:grid-cols-2 md:gap-12">
           
           <div className="space-y-8">
             <div>
@@ -89,6 +102,18 @@ export default function ServicoDetalhesPage() {
               <p className="text-4xl font-black text-[#010300]">
                  {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(servico.preco || 0)}
               </p>
+            </div>
+
+            <div className="grid gap-3 text-sm">
+              <span>Por {unidades[servico.unidade]}</span>
+              {servico.unidade !== "FIXO" && <label>Quantidade de períodos <input type="number" min={1} max={10000} step={1}
+                className="w-20 rounded border p-1" value={quantidade || ""} onChange={e => setQuantidade(Number(e.target.value))} /></label>}
+              {servico.adicionais.map(a => <label key={a.id} className="rounded-lg border p-3">
+                <input type="checkbox" checked={adicionais.includes(a.id)} onChange={e => selecionar(
+                  e.target.checked ? [...adicionais, a.id] : adicionais.filter(id => id !== a.id))} />
+                {" "}{a.nome} · {formatarPreco(a.precoCentavos / 100)} <small className="block">{a.descricao}</small>
+              </label>)}
+              <strong>Total {formatarPreco(total / 100)}</strong>
             </div>
 
             <div className="bg-[#f7f8fc] rounded-xl p-4 border border-[#314c53]/5 space-y-3">
@@ -107,7 +132,7 @@ export default function ServicoDetalhesPage() {
             {!ehDono && (
               <button 
                 onClick={handleContratar}
-                disabled={contratando}
+                disabled={contratando || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > 10000}
                 className="w-full bg-[#010300] text-[#f7f8fc] px-8 py-5 text-sm font-bold tracking-widest uppercase hover:bg-[#314c53] transition-colors rounded-sm disabled:opacity-50"
               >
                 {contratando ? "Processando..." : "Contratar Agora"}

@@ -16,7 +16,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (carregando || !usuario) return null;
 
   return (
-    <div className="flex min-h-screen bg-[#f7f8fc] font-mono">
+    <div className="flex min-h-dvh flex-col bg-[#f7f8fc] font-mono lg:flex-row">
       <Sidebar usuario={usuario} />
       <div className="min-w-0 flex-1">{children}</div>
     </div>

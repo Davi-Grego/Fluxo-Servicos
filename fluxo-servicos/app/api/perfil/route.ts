@@ -2,13 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUsuarioAutenticado } from "@/lib/auth/getUsuarioAutenticado";
 import { tratarErro } from "@/lib/http/tratarErro";
 import { perfilService } from "@/lib/services/perfilService";
+import { projetoPortfolioService } from "@/lib/services/projetoPortfolioService";
+import { servicoService } from "@/lib/services/servicoService";
 import type { DadosPerfil } from "@/lib/services/perfilService";
 
 export async function GET(req: NextRequest) {
   try {
     const usuario = await getUsuarioAutenticado(req);
-    const dados = await perfilService.obterMeuPerfil(usuario.id);
-    return NextResponse.json(dados);
+    const perfil = perfilService.obterMeuPerfil(usuario.id);
+    if (req.nextUrl.searchParams.get("incluir") === "portfolio") {
+      const [dados, projetos, servicos] = await Promise.all([
+        perfil,
+        projetoPortfolioService.listar(usuario.id),
+        servicoService.listarDoPrestador(usuario.id, false),
+      ]);
+      return NextResponse.json({ ...dados, projetos, servicos });
+    }
+    return NextResponse.json(await perfil);
   } catch (err) {
     return tratarErro(err);
   }

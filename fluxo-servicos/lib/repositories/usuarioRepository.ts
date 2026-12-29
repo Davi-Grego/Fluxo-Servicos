@@ -5,11 +5,11 @@ export const usuarioRepository = {
     return prisma.usuario.findUnique({ where: { firebaseUid } });
   },
 
-  criar(dados: { firebaseUid: string; email: string; nome: string }) {
+  criar(dados: { firebaseUid: string; email: string; nome: string; papel?: "ADMIN" | "CONTRATANTE" }) {
     return prisma.usuario.create({
       data: {
         ...dados,
-        papel: "CONTRATANTE",
+        papel: dados.papel ?? "CONTRATANTE",
         perfil: { create: {} },
       },
     });

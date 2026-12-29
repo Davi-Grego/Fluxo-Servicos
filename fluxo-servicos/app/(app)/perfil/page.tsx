@@ -1,5 +1,7 @@
 "use client";
 
+import { unidades } from "@/lib/fluxo";
+
 import { type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -45,10 +47,13 @@ type Servico = {
   titulo: string;
   descricao: string;
   preco: number;
+  unidade: keyof typeof unidades;
   categoria: { nome: string };
 };
 
-type PerfilPublico = {
+type DadosMeuPerfil = {
+  usuario: Usuario;
+  perfil: Perfil;
   projetos: Projeto[];
   servicos: Servico[];
 };
@@ -93,16 +98,13 @@ export default function ProfilePage() {
     let ativo = true;
     async function carregar() {
       try {
-        const [dadosPrivados, dadosPublicos] = await Promise.all([
-          apiFetch<{ usuario: Usuario; perfil: Perfil }>("/api/perfil"),
-          apiFetch<PerfilPublico>(`/api/perfil/${usuarioAuthId}`),
-        ]);
+        const dados = await apiFetch<DadosMeuPerfil>("/api/perfil?incluir=portfolio");
         if (!ativo) return;
-        setUsuario(dadosPrivados.usuario);
-        setPerfil(dadosPrivados.perfil);
-        setDraft(dadosPrivados.perfil);
-        setProjetos(dadosPublicos.projetos);
-        setServicos(dadosPublicos.servicos);
+        setUsuario(dados.usuario);
+        setPerfil(dados.perfil);
+        setDraft(dados.perfil);
+        setProjetos(dados.projetos);
+        setServicos(dados.servicos);
       } catch (err) {
         if (ativo) {
           setMensagem(err instanceof Error ? err.message : "Não foi possível carregar o perfil.");
@@ -223,8 +225,8 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-5xl space-y-8">
         <section className="rounded-3xl border border-[#314c53]/10 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-6">
-            <div className="flex items-center gap-5">
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#bbdec6] text-2xl font-bold">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+              <div className="flex h-16 w-16 shrink-0 sm:h-24 sm:w-24 items-center justify-center overflow-hidden rounded-full bg-[#bbdec6] text-2xl font-bold">
                 {foto ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={foto} alt={`Foto de ${usuario.nome}`} className="h-full w-full object-cover" />
@@ -386,7 +388,7 @@ export default function ProfilePage() {
               <article key={projeto.id} className="overflow-hidden rounded-2xl border border-[#314c53]/10 bg-[#f7f8fc]">
                 {projeto.imagemUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={projeto.imagemUrl} alt={projeto.titulo} className="h-48 w-full object-cover" />
+                  <img src={projeto.imagemUrl} alt={projeto.titulo} loading="lazy" decoding="async" className="h-48 w-full object-cover" />
                 )}
                 <div className="flex items-start justify-between gap-3 p-5">
                   <div>
@@ -413,11 +415,11 @@ export default function ProfilePage() {
           <h2 className="mt-2 text-xl font-bold">O que você oferece</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             {servicos.map((servico) => (
-              <Link key={servico.id} href={`/servicos/${servico.id}`} className="rounded-2xl border border-[#314c53]/10 p-5 transition hover:border-[#5a7f78] hover:bg-[#f7f8fc]">
+              <Link key={servico.id} href={`/servicos/${servico.id}`} prefetch={false} className="rounded-2xl border border-[#314c53]/10 p-5 transition hover:border-[#5a7f78] hover:bg-[#f7f8fc]">
                 <p className="text-xs uppercase tracking-wide text-[#5a7f78]">{servico.categoria.nome}</p>
                 <h3 className="mt-2 font-bold">{servico.titulo}</h3>
                 <p className="mt-2 line-clamp-3 text-sm leading-6 text-[#314c53]">{servico.descricao}</p>
-                <p className="mt-4 font-bold">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(servico.preco)}</p>
+                <p className="mt-4 font-bold">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(servico.preco)} / {unidades[servico.unidade]}</p>
               </Link>
             ))}
             {servicos.length === 0 && <p className="text-sm text-[#314c53]/70">Você ainda não publicou serviços.</p>}

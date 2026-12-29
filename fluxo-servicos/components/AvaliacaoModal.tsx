@@ -49,7 +49,7 @@ export default function AvaliacaoModal({ contratacaoId, onClose, onSuccess }: Av
   return (
     // Alterado de z-50 para z-[9999] para garantir que fique acima de qualquer sidebar ou header fixo
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#010300]/50 backdrop-blur-sm px-4">
-      <div className="bg-[#f7f8fc] w-full max-w-md rounded-xl shadow-2xl overflow-hidden font-mono text-[#010300]">
+      <div className="bg-[#f7f8fc] w-full max-w-md max-h-[calc(100dvh_-_2rem)] overflow-y-auto rounded-xl shadow-2xl font-mono text-[#010300]">
         <div className="flex justify-between items-center p-6 border-b border-[#314c53]/10">
           <h3 className="font-black text-lg">Avaliar Serviço</h3>
           <button onClick={onClose} className="text-[#314c53] hover:text-[#5a7f78]">

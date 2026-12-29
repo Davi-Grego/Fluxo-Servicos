@@ -51,3 +51,11 @@ service_account.json
 !/prisma/migrations/**
 
 /simulador
+
+# Deployment workspace
+*.sqlite3
+*.sqlite3-*
+
+# Testes de migração
+__pycache__/
+.pytest_cache/

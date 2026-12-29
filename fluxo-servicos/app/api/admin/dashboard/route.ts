@@ -1,14 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getUsuarioAutenticado } from "@/lib/auth/getUsuarioAutenticado";
-import { tratarErro } from "@/lib/http/tratarErro";
+import { NextRequest } from "next/server";
+import { responderAdmin } from "@/lib/http/admin";
 import { adminService } from "@/lib/services/adminService";
 
-export async function GET(req: NextRequest) {
-  try {
-    const usuario = await getUsuarioAutenticado(req);
-    await adminService.verificarPrivilegios(usuario.id);
-    return NextResponse.json(await adminService.obterPainel());
-  } catch (error: unknown) {
-    return tratarErro(error);
-  }
+export function GET(req: NextRequest) {
+  return responderAdmin(req, adminService.obterPainel);
 }

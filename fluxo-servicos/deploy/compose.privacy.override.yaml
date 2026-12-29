@@ -1,0 +1,18 @@
+# Aplicar somente após aprovação e provisão das credenciais e do ledger externo.
+services:
+  app:
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/privacy_firebase
+      TCC_PRIVACY_LEDGER: /privacy-deletions/ledger
+      TCC_PRIVACY_DELETE_ENABLED: ${TCC_PRIVACY_DELETE_ENABLED:-0}
+    volumes:
+      - type: bind
+        source: ${TCC_PRIVACY_LEDGER_DIR:?Informe um diretório persistente separado do banco}
+        target: /privacy-deletions
+        bind:
+          create_host_path: false
+    secrets:
+      - privacy_firebase
+secrets:
+  privacy_firebase:
+    file: ${TCC_PRIVACY_FIREBASE_FILE:?Informe a credencial Firebase dedicada}

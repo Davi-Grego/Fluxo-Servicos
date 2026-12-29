@@ -62,7 +62,7 @@ export default function DiscoverPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-8 py-10">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
       <header>
         <h1 className="text-2xl font-medium text-[#010300]">Descobrir</h1>
         <p className="mt-1 text-sm text-[#314c53]/70">Serviços disponíveis para contratação</p>

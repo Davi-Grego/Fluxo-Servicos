@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUsuarioAutenticado } from "@/lib/auth/getUsuarioAutenticado";
 import { RegraDeNegocioError } from "@/lib/errors";
 import { tratarErro } from "@/lib/http/tratarErro";
-import { contratacaoService } from "@/lib/services/contratacaoService";
+import { anexar, obterArquivo } from "@/lib/services/comprovanteService";
 
 type Params = { params: Promise<{ id: string; tipo: string }> };
 type TipoComprovante = "pagamento" | "conclusao";
@@ -23,13 +23,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       return NextResponse.json({ error: "O comprovante deve ter até 5 MB." }, { status: 413 });
     }
 
-    const formData = await req.formData();
-    const comprovante = await contratacaoService.anexarComprovante(
-      usuario.id,
-      id,
-      validarTipo(tipoParam),
-      formData.get("comprovante"),
-    );
+    const comprovante = await anexar(usuario.id, id, validarTipo(tipoParam), req);
     return NextResponse.json({ comprovante });
   } catch (err) {
     return tratarErro(err);
@@ -40,15 +34,15 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id, tipo: tipoParam } = await params;
     const usuario = await getUsuarioAutenticado(req);
-    const comprovante = await contratacaoService.obterComprovante(
+    const comprovante = await obterArquivo(
       usuario.id,
       id,
       validarTipo(tipoParam),
     );
-    return new Response(comprovante.conteudo, {
+    return new Response(comprovante.body, {
       headers: {
-        "Content-Type": comprovante.mimeType,
-        "Content-Disposition": "inline",
+        "Content-Type": comprovante.mime,
+        "Content-Disposition": "attachment",
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

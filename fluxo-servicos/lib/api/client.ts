@@ -2,7 +2,7 @@ import { auth } from "@/lib/firebase/client";
 
 export async function apiFetch<T = unknown>(
   path: string,
-  init: { method?: string; body?: BodyInit | null; headers?: HeadersInit } = {}
+  init: { method?: string; body?: BodyInit | null; headers?: HeadersInit; signal?: AbortSignal } = {}
 ): Promise<T> {
   const headers = new Headers(init.headers || {});
   

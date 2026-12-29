@@ -3,6 +3,9 @@ import { STATUS_LABEL } from "@/lib/format";
 
 const estilos: Record<StatusContratacao, string> = {
   PENDENTE: "border-[#5a7f78]/40 bg-[#bbdec6]/30 text-[#314c53]",
+  AGENDADA: "bg-[#bbdec6]/50 text-[#314c53]",
+  EM_VALIDACAO: "bg-amber-50 text-amber-900",
+  REJEITADA: "bg-red-50 text-red-900",
   ACEITA: "border-[#5a7f78]/40 bg-[#5a7f78]/15 text-[#010300]",
   EM_ANDAMENTO: "border-[#314c53] bg-[#314c53] text-[#f7f8fc]",
   CONCLUIDA: "border-[#314c53]/20 bg-[#f7f8fc] text-[#314c53]",

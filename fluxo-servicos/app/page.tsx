@@ -1,5 +1,6 @@
 "use client";
 
+import { RodapeLegal } from "@/components/RodapeLegal";
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,19 +19,19 @@ export default function Home() {
   if (carregando || usuario) return null;
 
   return (
-    <div className="flex flex-col w-full pb-24 font-mono min-h-screen bg-[#f7f8fc]">
+    <div className="flex flex-col w-full pb-12 font-mono min-h-dvh sm:pb-24 bg-[#f7f8fc]">
       {/* Header */}
-      <header className="sticky top-0 z-50 w-full bg-[#f7f8fc]/80 backdrop-blur-md border-b border-[#314c53]/10 px-8 lg:px-20 py-4 flex items-center justify-between">
+      <header className="sticky top-0 z-50 w-full bg-[#f7f8fc]/80 backdrop-blur-md border-b border-[#314c53]/10 px-4 py-2 flex items-center justify-between gap-2 sm:px-8 sm:py-4 lg:px-20">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 bg-[#010300] flex items-center justify-center rounded-sm">
+          <div className="w-8 h-8 shrink-0 bg-[#010300] flex items-center justify-center rounded-sm">
             <span className="text-[#f7f8fc] font-black text-xl leading-none">F</span>
           </div>
-          <span className="text-[#010300] font-black tracking-tighter text-xl">
+          <span className="text-[#010300] font-black tracking-tighter text-sm sm:text-xl">
             FLUXOSERVIÇOS
           </span>
         </div>
 
-        <nav className="hidden md:flex items-center gap-8 text-xs font-bold text-[#314c53] uppercase tracking-widest">
+        <nav className="hidden lg:flex items-center gap-6 xl:gap-8 text-xs font-bold text-[#314c53] uppercase tracking-widest">
           <Link href="/discover" className="hover:text-[#5a7f78] transition-colors">
             Descobrir
           </Link>
@@ -42,7 +43,7 @@ export default function Home() {
           </Link>
         </nav>
 
-        <div className="flex items-center gap-4">
+        <div className="flex shrink-0 items-center gap-3 sm:gap-4">
           <Link
             href="/login"
             className="text-xs font-bold text-[#314c53] uppercase tracking-widest hover:text-[#010300] transition-colors hidden sm:block"
@@ -51,7 +52,7 @@ export default function Home() {
           </Link>
           <Link
             href="/login"
-            className="bg-[#010300] text-[#f7f8fc] px-5 py-2.5 text-xs font-bold tracking-widest uppercase hover:bg-[#314c53] transition-colors rounded-sm"
+            className="inline-flex min-h-11 items-center bg-[#010300] text-[#f7f8fc] px-3 text-xs sm:px-5 font-bold tracking-widest uppercase hover:bg-[#314c53] transition-colors rounded-sm"
           >
             Começar
           </Link>
@@ -59,36 +60,36 @@ export default function Home() {
       </header>
 
       {/* Hero Section */}
-      <section className="relative min-h-[80vh] flex items-center px-8 lg:px-20 overflow-hidden">
+      <section className="relative flex items-center overflow-hidden px-4 py-10 sm:min-h-[80vh] sm:px-8 lg:px-20">
         {/* Abstract geometric element */}
         <div className="absolute top-0 right-0 w-[40%] h-full bg-[#5a7f78]/10 transform origin-top-right skew-x-[-15deg] translate-x-20 hidden lg:block" />
         
-        <div className="relative z-10 max-w-4xl pt-12 lg:pt-0">
-          <div className="inline-flex items-center gap-2 py-1.5 px-4 bg-[#bbdec6]/30 border border-[#5a7f78]/20 text-[#314c53] text-xs font-bold tracking-widest uppercase mb-8 rounded-full">
+        <div className="relative z-10 min-w-0 max-w-4xl">
+          <div className="inline-flex items-center gap-2 py-1.5 px-4 bg-[#bbdec6]/30 border border-[#5a7f78]/20 text-[#314c53] text-xs font-bold tracking-widest uppercase mb-5 rounded-full sm:mb-8">
             <span className="w-2 h-2 rounded-full bg-[#5a7f78] animate-pulse"></span>
             Acesso Restrito
           </div>
           
-          <h1 className="text-5xl lg:text-7xl text-[#010300] font-black leading-[1.1] mb-6 tracking-tighter">
-            Conectando você aos <br />
+          <h1 className="text-[clamp(2rem,8vw,3rem)] lg:text-7xl text-[#010300] font-black leading-[1.1] mb-6 tracking-tighter">
+            Conectando você aos{" "}<br className="hidden sm:block" />
             <span className="text-[#5a7f78]">melhores profissionais.</span>
           </h1>
           
-          <p className="text-lg lg:text-xl text-[#314c53] font-medium mb-10 max-w-2xl leading-relaxed">
+          <p className="text-base sm:text-lg lg:text-xl text-[#314c53] font-medium mb-6 sm:mb-10 max-w-2xl leading-relaxed">
             Plataforma exclusiva para contratação de especialistas técnicos e criativos. Qualidade garantida, sem fricção.
           </p>
           
           <div className="flex flex-col sm:flex-row gap-4">
             <Link
               href="/discover"
-              className="group flex items-center justify-center gap-3 bg-[#010300] text-[#f7f8fc] px-8 py-4 text-sm font-bold tracking-widest uppercase hover:bg-[#314c53] transition-all duration-300 rounded-sm"
+              className="group flex items-center justify-center gap-3 bg-[#010300] text-[#f7f8fc] px-3 py-3 text-sm sm:px-8 sm:py-4 font-bold tracking-widest uppercase hover:bg-[#314c53] transition-all duration-300 rounded-sm"
             >
               Encontrar Especialista
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
             </Link>
             <Link
               href="/login"
-              className="flex items-center justify-center bg-transparent border-2 border-[#314c53] text-[#314c53] px-8 py-4 text-sm font-bold tracking-widest uppercase hover:bg-[#314c53] hover:text-[#f7f8fc] transition-all duration-300 rounded-sm"
+              className="flex items-center justify-center bg-transparent border-2 border-[#314c53] text-[#314c53] px-3 py-3 text-sm sm:px-8 sm:py-4 font-bold tracking-widest uppercase hover:bg-[#314c53] hover:text-[#f7f8fc] transition-all duration-300 rounded-sm"
             >
               Sou Profissional
             </Link>
@@ -99,10 +100,10 @@ export default function Home() {
         <div className="hidden lg:block absolute right-12 top-1/2 -translate-y-1/2 w-[40%] h-[60vh]">
             <div className="w-full h-full relative grid grid-cols-2 gap-4">
                <div className="bg-[#314c53] rounded-tl-3xl rounded-br-3xl overflow-hidden relative group">
-                  <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1553877522-43269d4ea984?auto=format&fit=crop&q=80')] bg-cover bg-center opacity-40 mix-blend-overlay group-hover:opacity-60 transition-opacity duration-500"></div>
+                  <div className="absolute inset-0 bg-[url('/branding/equipe.webp')] bg-cover bg-center opacity-40 mix-blend-overlay group-hover:opacity-60 transition-opacity duration-500"></div>
                </div>
                <div className="bg-[#5a7f78] rounded-tr-3xl rounded-bl-3xl overflow-hidden mt-12 relative group">
-                  <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80')] bg-cover bg-center opacity-40 mix-blend-overlay group-hover:opacity-60 transition-opacity duration-500"></div>
+                  <div className="absolute inset-0 bg-[url('/branding/profissional.webp')] bg-cover bg-center opacity-40 mix-blend-overlay group-hover:opacity-60 transition-opacity duration-500"></div>
                </div>
                {/* Floating Badge */}
                <div className="absolute -left-12 top-1/3 bg-[#f7f8fc] border-2 border-[#bbdec6] p-4 rounded-xl shadow-xl flex items-center gap-4">
@@ -119,10 +120,10 @@ export default function Home() {
       </section>
 
       {/* Services Grid */}
-      <section className="px-8 lg:px-20 py-24 bg-[#010300]">
+      <section className="px-4 py-14 sm:px-8 sm:py-24 lg:px-20 bg-[#010300]">
         <div className="mb-16 flex flex-col md:flex-row md:items-end justify-between gap-8">
           <div className="max-w-2xl">
-            <h2 className="text-4xl lg:text-5xl text-[#f7f8fc] font-black mb-4 tracking-tight">Demandas em alta</h2>
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl text-[#f7f8fc] font-black mb-4 tracking-tight">Demandas em alta</h2>
             <p className="text-[#bbdec6]/80 font-medium text-lg">Especialistas prontos para resolver seus desafios mais complexos.</p>
           </div>
           <Link href="/discover" className="text-sm font-bold tracking-widest uppercase text-[#5a7f78] hover:text-[#bbdec6] transition-colors flex items-center gap-2 w-fit">
@@ -136,7 +137,7 @@ export default function Home() {
             { title: "UI/UX Design Avançado", desc: "Interfaces focadas em conversão.", color: "bg-[#5a7f78]" },
             { title: "Arquitetura Cloud", desc: "Infraestrutura escalável e segura.", color: "bg-[#010300] border border-[#314c53]" },
           ].map((service, idx) => (
-            <Link href="/discover" key={idx} className={`block group cursor-pointer p-8 rounded-xl ${service.color} hover:-translate-y-2 transition-transform duration-300`}>
+            <Link href="/discover" key={idx} className={`block group cursor-pointer p-5 sm:p-8 rounded-xl ${service.color} hover:-translate-y-2 transition-transform duration-300`}>
               <div className="w-12 h-12 bg-[#f7f8fc]/10 rounded-lg flex items-center justify-center mb-6 group-hover:bg-[#bbdec6]/20 transition-colors">
                 <Zap className="text-[#bbdec6] w-6 h-6" />
               </div>
@@ -148,13 +149,13 @@ export default function Home() {
       </section>
 
       {/* Value Proposition */}
-      <section id="vantagens" className="px-8 lg:px-20 py-32 bg-[#f7f8fc] text-[#010300]">
-        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-20 items-center">
+      <section id="vantagens" className="overflow-hidden px-4 py-14 sm:px-8 sm:py-32 lg:px-20 bg-[#f7f8fc] text-[#010300]">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-8 lg:gap-20 items-center">
           <div className="w-full lg:w-1/2">
             <div className="inline-block p-3 bg-[#bbdec6]/30 rounded-2xl mb-6">
               <ShieldCheck className="w-8 h-8 text-[#5a7f78]" />
             </div>
-            <h2 className="text-4xl lg:text-5xl font-black mb-8 leading-tight tracking-tight">
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black mb-8 leading-tight tracking-tight">
               Garantia de <br/>
               <span className="text-[#5a7f78]">Qualidade Absoluta.</span>
             </h2>
@@ -178,7 +179,7 @@ export default function Home() {
               <div className="aspect-square bg-[#5a7f78] rounded-full absolute -bottom-10 -right-10 w-64 h-64 mix-blend-multiply opacity-30 blur-3xl"></div>
               
               <div className="relative z-10 bg-[#010300] rounded-2xl p-1 shadow-2xl">
-                <div className="border border-[#314c53] rounded-xl p-8 bg-gradient-to-br from-[#010300] to-[#314c53]/30">
+                <div className="border border-[#314c53] rounded-xl p-4 sm:p-8 bg-gradient-to-br from-[#010300] to-[#314c53]/30">
                   <div className="flex items-center justify-between mb-8 pb-8 border-b border-[#314c53]">
                     <div>
                       <p className="text-[#bbdec6] text-sm font-bold mb-1">Status do Projeto</p>
@@ -207,6 +208,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+    <RodapeLegal />
     </div>
   );
 }

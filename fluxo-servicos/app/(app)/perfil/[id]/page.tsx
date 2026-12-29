@@ -1,5 +1,7 @@
 "use client";
 
+import { unidades } from "@/lib/fluxo";
+
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -22,6 +24,7 @@ type PerfilPublico = {
     titulo: string;
     descricao: string;
     preco: number;
+  unidade: keyof typeof unidades;
     categoria: { nome: string };
   }>;
   projetos: Array<{
@@ -114,7 +117,7 @@ export default function PerfilPublicoPage() {
             <div className="mt-6 grid gap-3 border-t border-[#314c53]/10 pt-5 text-sm text-[#314c53] sm:grid-cols-2">
               <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-[#5a7f78]" /> Na plataforma desde {membroDesde}</p>
               <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-[#5a7f78]" /> {perfil.localizacao || "Localização não informada"}</p>
-              <a href={`mailto:${perfil.email}`} className="break-all hover:text-[#5a7f78]">{perfil.email}</a>
+              {perfil.email && <a href={`mailto:${perfil.email}`} className="break-all hover:text-[#5a7f78]">{perfil.email}</a>}
               {perfil.telefone ? (
                 <a href={`tel:${perfil.telefone}`} className="flex items-center gap-2 hover:text-[#5a7f78]">
                   <Phone className="h-4 w-4 text-[#5a7f78]" /> {perfil.telefone}
@@ -136,11 +139,11 @@ export default function PerfilPublicoPage() {
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {perfil.servicos.map((servico) => (
-              <Link key={servico.id} href={`/servicos/${servico.id}`} className="rounded-2xl border border-[#314c53]/10 p-5 transition hover:border-[#5a7f78] hover:bg-[#f7f8fc]">
+              <Link key={servico.id} href={`/servicos/${servico.id}`} prefetch={false} className="rounded-2xl border border-[#314c53]/10 p-5 transition hover:border-[#5a7f78] hover:bg-[#f7f8fc]">
                 <p className="text-xs uppercase tracking-wide text-[#5a7f78]">{servico.categoria.nome}</p>
                 <h3 className="mt-2 font-bold">{servico.titulo}</h3>
                 <p className="mt-2 line-clamp-3 text-sm leading-6 text-[#314c53]">{servico.descricao}</p>
-                <p className="mt-4 font-bold">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(servico.preco)}</p>
+                <p className="mt-4 font-bold">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(servico.preco)} / {unidades[servico.unidade]}</p>
               </Link>
             ))}
             {perfil.servicos.length === 0 && <p className="text-sm text-[#314c53]/70">Nenhum serviço publicado.</p>}
@@ -155,7 +158,7 @@ export default function PerfilPublicoPage() {
               <article key={projeto.id} className="overflow-hidden rounded-2xl border border-[#314c53]/10 bg-[#f7f8fc]">
                 {projeto.imagemUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={projeto.imagemUrl} alt={projeto.titulo} className="h-52 w-full object-cover" />
+                  <img src={projeto.imagemUrl} alt={projeto.titulo} loading="lazy" decoding="async" className="h-52 w-full object-cover" />
                 )}
                 <div className="p-5">
                   <h3 className="font-bold">{projeto.titulo}</h3>

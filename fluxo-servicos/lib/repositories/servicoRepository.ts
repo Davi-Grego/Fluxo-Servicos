@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 // Formato único de serviço devolvido pelo repository (create, update e leituras)
@@ -6,21 +7,18 @@ const selectServico = {
   titulo: true,
   descricao: true,
   preco: true,
+  unidade: true,
   criadoEm: true,
   contratadoId: true,
   categoria: { select: { id: true, nome: true } },
   contratado: { select: { id: true, nome: true } },
 } as const;
 
+const selectComOpcoes = { ...selectServico, adicionais: { orderBy: { id: "asc" as const } } };
+
 export const servicoRepository = {
-  create_servico(dados: {
-    titulo: string;
-    descricao: string;
-    preco: number;
-    contratadoId: string;
-    categoriaId: string;
-  }) {
-    return prisma.servico.create({ data: dados, select: selectServico });
+  create_servico(dados: Prisma.ServicoUncheckedCreateInput) {
+    return prisma.servico.create({ data: dados, select: selectComOpcoes });
   },
 
   // sem contratadoId: todos (Discover). Com contratadoId: só os do usuário (Projetos).
@@ -28,10 +26,11 @@ export const servicoRepository = {
     const { contratadoId, publico = !contratadoId, page = 1, pageSize = 20 } = opts;
     return prisma.servico.findMany({
       where: {
+        arquivadoEm: null,
         ...(contratadoId ? { contratadoId } : {}),
         ...(publico ? { visivel: true, contratado: { visivel: true, bloqueado: false } } : {}),
       },
-      select: selectServico,
+      select: contratadoId ? selectComOpcoes : selectServico,
       orderBy: { criadoEm: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -41,6 +40,7 @@ export const servicoRepository = {
   get_servicos_do_prestador(contratadoId: string, publico = true) {
     return prisma.servico.findMany({
       where: {
+        arquivadoEm: null,
         contratadoId,
         ...(publico ? { visivel: true } : {}),
       },
@@ -49,6 +49,7 @@ export const servicoRepository = {
         titulo: true,
         descricao: true,
         preco: true,
+        unidade: true,
         criadoEm: true,
         categoria: { select: { nome: true } },
       },
@@ -58,7 +59,7 @@ export const servicoRepository = {
 
   get_servicosPorCategoria(categoriaId: string, page = 1, pageSize = 20) {
     return prisma.servico.findMany({
-      where: { categoriaId, visivel: true, contratado: { visivel: true, bloqueado: false } },
+      where: { arquivadoEm: null, categoriaId, visivel: true, contratado: { visivel: true, bloqueado: false } },
       select: selectServico,
       orderBy: { criadoEm: "desc" },
       skip: (page - 1) * pageSize,
@@ -72,30 +73,29 @@ export const servicoRepository = {
       select: {
         contratadoId: true,
         visivel: true,
+        arquivadoEm: true,
         contratado: { select: { visivel: true, bloqueado: true } },
       },
     });
   },
 
+  editarOferta: <T>(editar: (tx: Prisma.TransactionClient) => Promise<T>) => prisma.$transaction(editar),
   update_servico(
     id: string,
-    dados: { titulo?: string; descricao?: string; preco?: number; categoriaId?: string }
+    dados: Prisma.ServicoUncheckedUpdateInput, tx: Prisma.TransactionClient
   ) {
-    return prisma.servico.update({ where: { id }, data: dados, select: selectServico });
+    return tx.servico.update({ where: { id, arquivadoEm: null }, data: dados, select: selectComOpcoes });
   },
 
-  delete_servico(id: string) {
-    return prisma.servico.delete({ where: { id } });
+  arquivar(id: string, contratadoId: string) {
+    return prisma.servico.updateMany({ where: { id, contratadoId, arquivadoEm: null },
+      data: { arquivadoEm: new Date() } });
   },
 
   get_servico_by_id(id: string) {
     return prisma.servico.findFirst({
-      where: { id, visivel: true, contratado: { visivel: true, bloqueado: false } },
-      select: selectServico,
+      where: { id, arquivadoEm: null, visivel: true, contratado: { visivel: true, bloqueado: false } },
+      select: { ...selectServico, precoCentavos: true, adicionais: { where: { ativo: true }, orderBy: { id: "asc" } } },
     });
-  },
-  
-  contar_contratacoes(servicoId: string) {
-    return prisma.contratacao.count({ where: { servicoId } });
   },
 };

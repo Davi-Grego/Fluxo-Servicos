@@ -1,7 +1,18 @@
+import { etapasAtivas, etapasCanceladas, type Parte } from "@/lib/fluxo";
 import { prisma } from "@/lib/prisma";
-import { StatusContratacao } from "@prisma/client";
+import { Prisma, StatusContratacao } from "@prisma/client";
 
-const includeResumo = {
+// List and detail responses use links. File bytes belong only to the download route.
+const selectResumo = {
+  unidade: true, unitarioCentavos: true, quantidade: true, totalCentavos: true, itens: true,
+  id: true,
+  servicoId: true,
+  contratanteId: true,
+  status: true,
+  criadoEm: true,
+  concluidoEm: true,
+  comprovantePagamentoTipo: true,
+  comprovanteConclusaoTipo: true,
   servico: {
     select: {
       id: true,
@@ -25,94 +36,90 @@ const includeResumo = {
 } as const;
 
 export const contratacaoRepository = {
-  create_contratacao(dados: { servicoId: string; contratanteId: string }) {
-    return prisma.contratacao.create({ data: dados, include: includeResumo });
-  },
+  transacao: <T>(operacao: (tx: Prisma.TransactionClient) => Promise<T>) => prisma.$transaction(operacao),
 
-  get_contratacao_by_id(id: string) {
-    return prisma.contratacao.findUnique({ where: { id }, include: includeResumo });
-  },
-
-  update_contratacao(id: string, dados: { status: StatusContratacao; concluidoEm?: Date }) {
-    return prisma.contratacao.update({ where: { id }, data: dados, include: includeResumo });
-  },
-
-  async update_contratacao_se_status(
-    id: string,
-    statusEsperado: StatusContratacao,
-    dados: { status: StatusContratacao; concluidoEm?: Date },
-    exigirComprovantes = false,
-  ) {
-    const { count } = await prisma.contratacao.updateMany({
-      where: {
-        id,
-        status: statusEsperado,
-        ...(exigirComprovantes
-          ? {
-              comprovantePagamentoTipo: { not: null },
-              comprovanteConclusaoTipo: { not: null },
-            }
-          : {}),
-      },
-      data: dados,
-    });
-    return count === 1;
-  },
-
-  salvarComprovantePagamento(id: string, contratanteId: string, conteudo: Uint8Array<ArrayBuffer>, mimeType: string) {
-    return prisma.contratacao.updateMany({
-      where: {
-        id,
-        contratanteId,
-        status: { in: [StatusContratacao.ACEITA, StatusContratacao.EM_ANDAMENTO] },
-      },
-      data: { comprovantePagamento: conteudo, comprovantePagamentoTipo: mimeType },
+  oferta(tx: Prisma.TransactionClient, id: string, ids: string[]) {
+    return tx.servico.findFirst({
+      where: { id, arquivadoEm: null, visivel: true, contratado: { visivel: true, bloqueado: false } },
+      select: { contratadoId: true, unidade: true, preco: true, precoCentavos: true,
+        adicionais: { where: { ativo: true, id: { in: ids } },
+          select: { id: true, nome: true, descricao: true, precoCentavos: true }, orderBy: { id: "asc" } } },
     });
   },
 
-  salvarComprovanteConclusao(
-    id: string,
-    contratadoId: string,
-    conteudo: Uint8Array<ArrayBuffer>,
-    mimeType: string,
-  ) {
-    return prisma.contratacao.updateMany({
-      where: {
-        id,
-        servico: { contratadoId },
-        status: StatusContratacao.EM_ANDAMENTO,
-      },
-      data: { comprovanteConclusao: conteudo, comprovanteConclusaoTipo: mimeType },
-    });
+  async get_contratacao_by_id(id: string, usuarioId: string, tx: Prisma.TransactionClient = prisma) {
+    const c = await tx.contratacao.findUnique({ where: { id }, select: selectResumo });
+    if (!c) return null;
+    const naoLidas = await tx.mensagem.count({ where: { contratacaoId: id, lida: false, autorId: { not: usuarioId } } });
+    return { ...c, naoLidas };
+  },
+
+  participantes(id: string, tx: Prisma.TransactionClient = prisma) {
+    return tx.contratacao.findUnique({ where: { id }, select: {
+      contratanteId: true, servico: { select: { contratadoId: true } }, status: true,
+      comprovantePagamentoTipo: true, comprovanteConclusaoTipo: true,
+    } });
   },
 
   async get_comprovante(id: string, tipo: "pagamento" | "conclusao") {
-    const contratacao = await prisma.contratacao.findUnique({ where: { id } });
-
-    if (!contratacao) return null;
-
-    const comprovantes = contratacao as typeof contratacao & {
-      comprovantePagamento: Uint8Array | null;
-      comprovantePagamentoTipo: string | null;
-      comprovanteConclusao: Uint8Array | null;
-      comprovanteConclusaoTipo: string | null;
-    };
-
     if (tipo === "pagamento") {
-      return {
-        conteudo: comprovantes.comprovantePagamento,
-        mimeType: comprovantes.comprovantePagamentoTipo,
+      const comprovante = await prisma.contratacao.findUnique({
+        where: { id },
+        select: { comprovantePagamento: true, comprovantePagamentoTipo: true },
+      });
+      return comprovante && {
+        conteudo: comprovante.comprovantePagamento,
+        mimeType: comprovante.comprovantePagamentoTipo,
       };
     }
 
-    return {
-      conteudo: comprovantes.comprovanteConclusao,
-      mimeType: comprovantes.comprovanteConclusaoTipo,
+    const comprovante = await prisma.contratacao.findUnique({
+      where: { id },
+      select: { comprovanteConclusao: true, comprovanteConclusaoTipo: true },
+    });
+    return comprovante && {
+      conteudo: comprovante.comprovanteConclusao,
+      mimeType: comprovante.comprovanteConclusaoTipo,
     };
   },
 
+  async painel(usuarioId: string, parte: Parte, grupo: string, pagina: number, mes?: { gte: Date; lt: Date }) {
+    const vinculo = parte === "contratante" ? { contratanteId: usuarioId } : { servico: { contratadoId: usuarioId } };
+    const ativas = { ...vinculo, status: { in: etapasAtivas } };
+    const canceladas = { ...vinculo, status: { in: etapasCanceladas } };
+    const concluidas = {
+      ...vinculo, status: StatusContratacao.CONCLUIDA,
+      OR: [{ concluidoEm: mes }, { concluidoEm: null, criadoEm: mes }],
+    };
+    const filtro = grupo === "concluidas" ? concluidas
+      : grupo === "canceladas" ? canceladas
+      : grupo === "historico" ? { ...vinculo, status: { in: [StatusContratacao.CONCLUIDA, ...etapasCanceladas] } }
+      : ativas;
+    const [linhas, resumo] = await Promise.all([
+      prisma.contratacao.findMany({
+        where: filtro,
+        select: {
+          id: true, status: true, criadoEm: true, concluidoEm: true,
+          servico: { select: { id: true, titulo: true, contratado: { select: { nome: true } } } },
+          contratante: { select: { nome: true } },
+        },
+        orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+        skip: (pagina - 1) * 20, take: 21,
+      }),
+      parte === "contratado" ? Promise.all([
+        prisma.contratacao.aggregate({ where: concluidas, _count: true, _sum: { totalCentavos: true } }),
+        prisma.contratacao.count({ where: { ...canceladas, criadoEm: mes } }),
+        prisma.contratacao.count({ where: ativas }),
+      ]).then(([concluidas, canceladas, ativas]) => ({
+        concluidas: concluidas._count, totalCentavos: concluidas._sum.totalCentavos ?? 0, canceladas, ativas,
+      })) : null,
+    ]);
+    const paginaAtual = linhas.slice(0, 20);
+    return { resumo, temMais: linhas.length > 20, contratacoes: await comNaoLidas(paginaAtual, usuarioId) };
+  },
+
   // papel "contratante": eu contratei | "contratado": pedidos nos meus serviços | sem papel: os dois
-  listar_por_usuario(
+  async listar_por_usuario(
     usuarioId: string,
     opcoes: {
       status?: StatusContratacao;
@@ -132,12 +139,23 @@ export const contratacaoRepository = {
               OR: [{ contratanteId: usuarioId }, { servico: { contratadoId: usuarioId } }],
             };
 
-    return prisma.contratacao.findMany({
+    const pagina = await prisma.contratacao.findMany({
       where: { ...(status ? { status } : {}), ...vinculo },
-      include: includeResumo,
-      orderBy: { criadoEm: "desc" },
+      select: selectResumo,
+      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
       skip: (page - 1) * pageSize,
-      take: pageSize,
+      take: pageSize + 1,
     });
+    return comNaoLidas(pagina, usuarioId);
   },
 };
+
+async function comNaoLidas<T extends { id: string }>(pagina: T[], usuarioId: string) {
+  if (!pagina.length) return [];
+  const contagens = await prisma.mensagem.groupBy({
+    by: ["contratacaoId"], where: { contratacaoId: { in: pagina.map(c => c.id) }, lida: false, autorId: { not: usuarioId } },
+    _count: { _all: true },
+  });
+  const porId = new Map(contagens.map(c => [c.contratacaoId, c._count._all]));
+  return pagina.map(c => ({ ...c, naoLidas: porId.get(c.id) ?? 0 }));
+}

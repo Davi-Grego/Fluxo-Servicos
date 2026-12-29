@@ -39,7 +39,7 @@ export default function DenunciaModal({ alvoId, alvoTipo, onClose }: DenunciaMod
   if (sucesso) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010300]/60 backdrop-blur-sm px-4">
-        <div className="bg-[#f7f8fc] w-full max-w-md rounded-xl p-8 text-center font-mono shadow-2xl">
+        <div className="bg-[#f7f8fc] w-full max-w-md max-h-[calc(100dvh_-_2rem)] overflow-y-auto rounded-xl p-8 text-center font-mono shadow-2xl">
           <div className="mx-auto w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-4">
             <Flag className="w-6 h-6" />
           </div>
@@ -52,7 +52,7 @@ export default function DenunciaModal({ alvoId, alvoTipo, onClose }: DenunciaMod
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010300]/60 backdrop-blur-sm px-4">
-      <div className="bg-[#f7f8fc] w-full max-w-md rounded-xl shadow-2xl overflow-hidden font-mono text-[#010300]">
+      <div className="bg-[#f7f8fc] w-full max-w-md max-h-[calc(100dvh_-_2rem)] overflow-y-auto rounded-xl shadow-2xl overflow-hidden font-mono text-[#010300]">
         <div className="flex justify-between items-center p-6 border-b border-[#314c53]/10 bg-red-50/50">
           <div className="flex items-center gap-2 text-red-600">
             <AlertTriangle className="w-5 h-5" />

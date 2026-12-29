@@ -1,0 +1,14 @@
+.git
+.next
+node_modules
+.env*
+*.pem
+**/*.pem
+**/*service*account*.json
+**/*.db
+**/*.db-*
+**/*.sqlite*
+coverage
+*.tsbuildinfo
+**/__pycache__/
+.pytest_cache/
