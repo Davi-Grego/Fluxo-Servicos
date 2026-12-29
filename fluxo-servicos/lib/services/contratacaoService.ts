@@ -1,211 +1,114 @@
-import { StatusContratacao } from "@prisma/client";
-import { contratacaoRepository } from "@/lib/repositories/contratacaoRepository";
-import { servicoRepository } from "@/lib/repositories/servicoRepository";
-import { lerComprovante } from "@/lib/files/comprovante";
-import { notificacaoService } from "@/lib/services/notificacaoService"; // ADICIONADO AQUI
+import type { Prisma, StatusContratacao } from "@prisma/client";
+import { contratacaoRepository as repo } from "@/lib/repositories/contratacaoRepository";
 import { NaoEncontradoError, NaoAutorizadoError, RegraDeNegocioError } from "@/lib/errors";
+import { acoes, type Parte } from "@/lib/fluxo";
+import { centavos, texto } from "./condicoes";
 
-type Papel = "contratante" | "contratado";
-type Autor = Papel | "ambos";
-
-const TRANSICOES: Partial<Record<StatusContratacao, Partial<Record<StatusContratacao, Autor>>>> = {
-  PENDENTE: {
-    ACEITA: "contratado",  
-    CANCELADA: "ambos",    
-  },
-  ACEITA: {
-    EM_ANDAMENTO: "contratado", 
-  },
-  EM_ANDAMENTO: {
-    CONCLUIDA: "contratado",    
-  },
-};
-
-type ContratacaoComServico = {
-  contratanteId: string;
-  status: StatusContratacao;
-  servico: { contratadoId: string };
-};
-
-type ContratacaoComComprovantes = NonNullable<
-  Awaited<ReturnType<typeof contratacaoRepository.get_contratacao_by_id>>
-> & {
-  comprovantePagamentoTipo?: string | null;
-  comprovanteConclusaoTipo?: string | null;
-};
-
-function papelDo(usuarioId: string, c: ContratacaoComServico): Papel | null {
-  if (c.contratanteId === usuarioId) return "contratante";
-  if (c.servico.contratadoId === usuarioId) return "contratado";
-  return null;
+export async function participante(usuarioId: string, id: string, tx?: Prisma.TransactionClient) {
+  const c = await repo.participantes(id, tx);
+  if (!c) throw new NaoEncontradoError("Contratação não encontrada.");
+  const parte = c.contratanteId === usuarioId ? "contratante" : c.servico.contratadoId === usuarioId ? "contratado" : null;
+  if (!parte) throw new NaoAutorizadoError("Você não participa desta contratação.");
+  return { ...c, parte, outro: parte === "contratado" ? c.contratanteId : c.servico.contratadoId };
 }
 
-async function carregarParte(usuarioId: string, id: string): Promise<ContratacaoComComprovantes> {
-  const c = (await contratacaoRepository.get_contratacao_by_id(id)) as ContratacaoComComprovantes | null;
-  if (!c) throw new NaoEncontradoError("Contratação não encontrada");
-  if (!papelDo(usuarioId, c)) throw new NaoAutorizadoError("Você não participa dessa contratação");
-  return c;
-}
-
-function formatarContratacao(contratacao: ContratacaoComComprovantes, usuarioId: string) {
-  const {
-    comprovantePagamentoTipo,
-    comprovanteConclusaoTipo,
-    avaliacoes,
-    ...dadosContratacao
-  } = contratacao;
-
+type Resumo = NonNullable<Awaited<ReturnType<typeof repo.get_contratacao_by_id>>>;
+function formatar(c: Resumo, usuarioId: string) {
+  const { comprovantePagamentoTipo, comprovanteConclusaoTipo, ...dados } = c;
   return {
-    ...dadosContratacao,
-    comprovantePagamentoUrl: comprovantePagamentoTipo
-      ? `/api/contratacoes/${contratacao.id}/comprovantes/pagamento`
-      : null,
-    comprovanteConclusaoUrl: comprovanteConclusaoTipo
-      ? `/api/contratacoes/${contratacao.id}/comprovantes/conclusao`
-      : null,
-    avaliacaoFeitaPeloUsuario: avaliacoes.some((avaliacao) => avaliacao.autorId === usuarioId),
-    avaliacoes,
+    ...dados,
+    parte: c.contratanteId === usuarioId ? "contratante" as const : "contratado" as const,
+    comprovantePagamentoUrl: comprovantePagamentoTipo ? `/api/contratacoes/${c.id}/comprovantes/pagamento` : null,
+    comprovanteConclusaoUrl: comprovanteConclusaoTipo ? `/api/contratacoes/${c.id}/comprovantes/conclusao` : null,
+    avaliacaoFeitaPeloUsuario: c.avaliacoes.some(a => a.autorId === usuarioId),
   };
 }
 
+async function registrar(tx: Prisma.TransactionClient, dados: Prisma.TransicaoUncheckedCreateInput) {
+  return tx.transicao.create({ data: {
+    ...dados,
+    nota: { create: { contratacaoId: dados.contratacaoId, autorId: dados.autorId,
+      origem: "TRANSICAO", conteudo: `${dados.anterior ?? "SOLICITADO"} → ${dados.destino}. ${dados.conteudo}` } },
+  } });
+}
+
 export const contratacaoService = {
-  async criar(contratanteId: string, servicoId: string) {
-    if (!servicoId) throw new RegraDeNegocioError("servicoId é obrigatório");
-    const servico = await servicoRepository.get_contratadoid_by_id(servicoId);
-    if (!servico) throw new NaoEncontradoError("Serviço não encontrado");
-    if (servico.contratadoId === contratanteId) {
-      throw new RegraDeNegocioError("Você não pode contratar um serviço seu");
-    }
-    
-    // RF14: Notificar o contratado que um novo serviço foi solicitado
-    const contratacao = await contratacaoRepository.create_contratacao({ servicoId, contratanteId });
-    await notificacaoService.criar(
-      servico.contratadoId,
-      "Nova solicitação de contratação para um dos seus serviços."
-    );
-    
-    return contratacao;
+  async criar(contratanteId: string, servicoId: string, quantidade: number = 1, adicionais: unknown = [], esperado?: unknown) {
+    if (typeof servicoId !== "string" || !servicoId) throw new RegraDeNegocioError("Informe o serviço.");
+    if (!Array.isArray(adicionais) || adicionais.length > 40 || adicionais.some(id => typeof id !== "string") ||
+        new Set(adicionais).size !== adicionais.length) throw new RegraDeNegocioError("Seleção de adicionais inválida.");
+    if (!Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 10000)
+      throw new RegraDeNegocioError("Contrate de 1 a 10.000 unidades inteiras.");
+
+    return repo.transacao(async tx => {
+      const oferta = await repo.oferta(tx, servicoId, adicionais);
+      if (!oferta) throw new NaoEncontradoError("Serviço indisponível.");
+      if (oferta.contratadoId === contratanteId) throw new RegraDeNegocioError("Você não pode contratar seu serviço.");
+      if (oferta.unidade === "FIXO" && quantidade !== 1) throw new RegraDeNegocioError("Preço fixo exige quantidade 1.");
+      if (oferta.adicionais.length !== adicionais.length) throw new RegraDeNegocioError("Adicional indisponível neste serviço.");
+      const unitarioCentavos = oferta.precoCentavos ?? centavos(oferta.preco);
+      const totalCentavos = oferta.adicionais.reduce((v, a) => v + a.precoCentavos, quantidade * unitarioCentavos);
+      if (totalCentavos > 2147483647) throw new RegraDeNegocioError("Valor total fora do limite.");
+      if (esperado !== undefined && esperado !== totalCentavos)
+        throw new RegraDeNegocioError("O preço da oferta mudou. Atualize a página para revisar o total.");
+      const c = await tx.contratacao.create({ data: { servicoId, contratanteId, quantidade,
+        unidade: oferta.unidade, unitarioCentavos, totalCentavos, itens: oferta.adicionais }, select: { id: true } });
+      await registrar(tx, { contratacaoId: c.id, autorId: contratanteId, anterior: null, destino: "PENDENTE",
+        conteudo: "Solicitação recebida.", evidencia: "SOLICITACAO" });
+      await tx.notificacao.create({ data: { usuarioId: oferta.contratadoId, mensagem: "Nova solicitação de contratação." } });
+      return formatar((await repo.get_contratacao_by_id(c.id, contratanteId, tx))!, contratanteId);
+    });
   },
 
-  async obter(usuarioId: string, id: string) {
-    const contratacao = await carregarParte(usuarioId, id);
-    return formatarContratacao(contratacao, usuarioId);
+  async obter(usuarioId: string, id: string, servicoId?: string) {
+    const c = await repo.get_contratacao_by_id(id, usuarioId);
+    if (!c || (servicoId !== undefined && c.servicoId !== servicoId)) throw new NaoEncontradoError("Contratação não encontrada.");
+    if (c.contratanteId !== usuarioId && c.servico.contratadoId !== usuarioId) throw new NaoAutorizadoError();
+    return formatar(c, usuarioId);
   },
 
-  async listar(
-    usuarioId: string,
-    opcoes: { status?: StatusContratacao; papel?: "contratante" | "contratado"; page?: number }
-  ) {
-    const contratacoes = await contratacaoRepository.listar_por_usuario(usuarioId, opcoes);
-    return contratacoes.map((contratacao) => formatarContratacao(contratacao, usuarioId));
+  painel(usuarioId: string, parte: string | null, grupo: string | null, pagina: number, mes: string | null) {
+    const cliente = parte === "contratante";
+    if (!cliente && parte !== "contratado") throw new RegraDeNegocioError("Painel inválido.");
+    const grupos = cliente ? ["ativas", "historico"] : ["ativas", "concluidas", "canceladas"];
+    if (!grupo || !grupos.includes(grupo)) throw new RegraDeNegocioError("Filtro inválido.");
+    if (cliente) return repo.painel(usuarioId, parte, grupo, pagina);
+    if (!mes || !/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(mes)) throw new RegraDeNegocioError("Mês inválido.");
+    const [ano, numero] = mes.split("-").map(Number);
+    // Os painéis usam o mês civil do servidor, em Brasília.
+    const periodo = { gte: new Date(Date.UTC(ano, numero - 1, 1, 3)), lt: new Date(Date.UTC(ano, numero, 1, 3)) };
+    return repo.painel(usuarioId, parte, grupo, pagina, periodo);
   },
 
-  async anexarComprovante(
-    usuarioId: string,
-    contratacaoId: string,
-    tipo: "pagamento" | "conclusao",
-    arquivo: FormDataEntryValue | null,
-  ) {
-    const contratacao = await carregarParte(usuarioId, contratacaoId);
-    const papel = papelDo(usuarioId, contratacao);
-
-    if (tipo === "pagamento" && papel !== "contratante") {
-      throw new NaoAutorizadoError("Somente quem contratou pode anexar o comprovante de pagamento.");
-    }
-    if (tipo === "conclusao" && papel !== "contratado") {
-      throw new NaoAutorizadoError("Somente o prestador pode anexar o comprovante de conclusão.");
-    }
-
-    const statusPermitido =
-      tipo === "pagamento"
-        ? contratacao.status === StatusContratacao.ACEITA ||
-          contratacao.status === StatusContratacao.EM_ANDAMENTO
-        : contratacao.status === StatusContratacao.EM_ANDAMENTO;
-    if (!statusPermitido) {
-      throw new RegraDeNegocioError("Não é possível anexar comprovantes neste status.");
-    }
-
-    const comprovante = await lerComprovante(arquivo);
-    const resultado =
-      tipo === "pagamento"
-        ? await contratacaoRepository.salvarComprovantePagamento(
-            contratacaoId,
-            usuarioId,
-            comprovante.conteudo,
-            comprovante.mimeType,
-          )
-        : await contratacaoRepository.salvarComprovanteConclusao(
-            contratacaoId,
-            contratacao.servico.contratadoId,
-            comprovante.conteudo,
-            comprovante.mimeType,
-          );
-
-    if (resultado.count !== 1) {
-      throw new RegraDeNegocioError("A contratação mudou de status. Atualize a página e tente novamente.");
-    }
-
-    const destinatario =
-      tipo === "pagamento" ? contratacao.servico.contratadoId : contratacao.contratanteId;
-    await notificacaoService.criar(
-      destinatario,
-      tipo === "pagamento"
-        ? "O contratante anexou o comprovante de pagamento."
-        : "O prestador anexou o comprovante de conclusão.",
-    );
-    return { tipo, mimeType: comprovante.mimeType };
+  async listar(usuarioId: string, opcoes: { status?: StatusContratacao; papel?: Parte; page?: number; pageSize: number }) {
+    const linhas = await repo.listar_por_usuario(usuarioId, opcoes);
+    return { contratacoes: linhas.slice(0, opcoes.pageSize).map(c => formatar(c, usuarioId)), temMais: linhas.length > opcoes.pageSize };
   },
 
-  async obterComprovante(usuarioId: string, contratacaoId: string, tipo: "pagamento" | "conclusao") {
-    await carregarParte(usuarioId, contratacaoId);
-    const registro = await contratacaoRepository.get_comprovante(contratacaoId, tipo);
-    if (!registro?.conteudo || !registro.mimeType) {
-      throw new NaoEncontradoError("Comprovante não encontrado.");
-    }
-    return { conteudo: Buffer.from(registro.conteudo), mimeType: registro.mimeType };
-  },
-
-  async transicionar(usuarioId: string, id: string, novoStatus: StatusContratacao) {
-    const c = await carregarParte(usuarioId, id);
-
-    const exigido = TRANSICOES[c.status]?.[novoStatus];
-    
-    // Pequena correção lógica para permitir a regra "ambos"
-    if (!exigido) {
-      throw new RegraDeNegocioError(`Não é possível mudar de ${c.status} para ${novoStatus}`);
-    }
-    if (exigido !== "ambos" && papelDo(usuarioId, c) !== exigido) {
-      throw new NaoAutorizadoError(`Só o ${exigido} pode fazer essa mudança`);
-    }
-
-    if (
-      novoStatus === StatusContratacao.CONCLUIDA &&
-      (!c.comprovantePagamentoTipo || !c.comprovanteConclusaoTipo)
-    ) {
-      throw new RegraDeNegocioError(
-        "Para finalizar, o contratante deve anexar o comprovante de pagamento e o prestador o comprovante de conclusão.",
-      );
-    }
-
-    const ok = await contratacaoRepository.update_contratacao_se_status(id, c.status, {
-      status: novoStatus,
-      ...(novoStatus === "CONCLUIDA" ? { concluidoEm: new Date() } : {}),
-    }, novoStatus === StatusContratacao.CONCLUIDA);
-
-    if (!ok) {
-      throw new RegraDeNegocioError("A contratação foi alterada por outra ação. Atualize a página e tente de novo.");
-    }
-
-    // RF14: Notificar a outra parte sobre a mudança de status
-    const papelAtual = papelDo(usuarioId, c);
-    const outroUsuarioId = papelAtual === "contratante" ? c.servico.contratadoId : c.contratanteId;
-    
-    await notificacaoService.criar(
-      outroUsuarioId,
-      `Uma contratação mudou seu status para: ${novoStatus}.`
-    );
-
-    const atualizada = await contratacaoRepository.get_contratacao_by_id(id);
-    return atualizada ? formatarContratacao(atualizada, usuarioId) : null;
+  async transicionar(usuarioId: string, id: string, destino: StatusContratacao, anterior: StatusContratacao,
+    justificativa: unknown, confirmado: unknown) {
+    const conteudo = texto(justificativa, "Justificativa", 2000);
+    if (confirmado !== true || !Object.hasOwn(acoes, anterior)) throw new RegraDeNegocioError("Confirme a transição e a etapa de origem.");
+    await repo.transacao(async tx => {
+      const c = await participante(usuarioId, id, tx);
+      const acao = acoes[anterior]?.find(a => a.destino === destino);
+      if (!acao) throw new RegraDeNegocioError("Transição indisponível.");
+      if (acao.parte !== c.parte) throw new NaoAutorizadoError("Participante sem permissão para esta transição.");
+      if (c.status !== anterior) {
+        const feita = await tx.transicao.findUnique({ where: { contratacaoId_destino: { contratacaoId: id, destino } } });
+        if (feita?.anterior === anterior && feita.autorId === usuarioId && feita.conteudo === conteudo) return;
+        throw new RegraDeNegocioError("A etapa mudou. Atualize a contratação.");
+      }
+      if (destino === "EM_VALIDACAO" && !c.comprovanteConclusaoTipo)
+        throw new RegraDeNegocioError("Anexe o comprovante de execução.");
+      if (destino === "CONCLUIDA" && !(c.comprovantePagamentoTipo && c.comprovanteConclusaoTipo))
+        throw new RegraDeNegocioError("Anexe os comprovantes de pagamento e execução.");
+      const alterada = await tx.contratacao.updateMany({ where: { id, status: anterior }, data: {
+        status: destino, ...(destino === "CONCLUIDA" && { concluidoEm: new Date() }) } });
+      if (alterada.count !== 1) throw new RegraDeNegocioError("Etapa alterada por outro participante.");
+      await registrar(tx, { contratacaoId: id, autorId: usuarioId, anterior, destino, conteudo, evidencia: acao.evidencia });
+      await tx.notificacao.create({ data: { usuarioId: c.outro, mensagem: `Etapa da contratação atualizada para ${destino}.` } });
+    });
+    return this.obter(usuarioId, id);
   },
 };

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   allowedDevOrigins: [
     "*.ngrok-free.app",
     "*.ngrok-free.dev",
@@ -11,6 +12,10 @@ const nextConfig: NextConfig = {
   ],
   async headers() {
     return [
+      ...["/admin/:path*", "/api/admin/:path*"].map(source => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      })),
       {
         source: "/(.*)",
         headers: [

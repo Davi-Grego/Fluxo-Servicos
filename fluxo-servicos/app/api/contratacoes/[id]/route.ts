@@ -12,8 +12,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const usuario = await getUsuarioAutenticado(req);
-    const contratacao = await contratacaoService.obter(usuario.id, id);
-    return NextResponse.json({ contratacao });
+    const contratacao = await contratacaoService.obter(usuario.id, id, req.nextUrl.searchParams.get("servicoId") ?? undefined);
+    return NextResponse.json({ contratacao }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     return tratarErro(err);
   }
@@ -24,13 +24,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const usuario = await getUsuarioAutenticado(req);
-    const { status } = await req.json();
+    const { status, anterior, justificativa, confirmado } = await req.json();
 
     if (!Object.values(StatusContratacao).includes(status)) {
       throw new RegraDeNegocioError("Status inválido");
     }
 
-    const contratacao = await contratacaoService.transicionar(usuario.id, id, status);
+    const contratacao = await contratacaoService.transicionar(usuario.id, id, status, anterior, justificativa, confirmado);
     return NextResponse.json({ contratacao });
   } catch (err) {
     return tratarErro(err);

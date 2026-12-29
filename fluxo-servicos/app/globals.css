@@ -35,3 +35,16 @@ border-radius: 4px;
 ::-webkit-scrollbar-thumb:hover {
 background: #5a7f78;
 }
+@media (width < 40rem) {
+  body {
+    overflow-wrap: anywhere;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 1rem;
+  }
+}

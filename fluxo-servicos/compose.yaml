@@ -1,0 +1,75 @@
+name: tcc
+x-runtime: &runtime
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  user: "1000:1000"
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=64m,mode=1777
+  volumes:
+    - type: bind
+      source: ${TCC_DATA_DIR:-/srv/tcc-data}
+      target: /data
+      bind:
+        create_host_path: false
+  pids_limit: 100
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+  networks: [tcc]
+services:
+  migrate:
+    image: tcc-migrate:${TCC_REVISION:?Informe o commit upstream}
+    <<: *runtime
+    profiles: [maintenance]
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: file:/data/tcc.sqlite3
+    restart: "no"
+    mem_limit: 512m
+    cpus: 0.75
+  app:
+    image: tcc-app:${TCC_REVISION:?Informe o commit upstream}
+    <<: *runtime
+    build:
+      context: .
+      target: runtime
+      args:
+        TCC_REVISION: ${TCC_REVISION:?Informe o commit upstream}
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:?Configure o Firebase web}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:?Configure o Firebase web}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:?Configure o Firebase web}
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:?Configure o Firebase web}
+        TCC_LEGAL_VERSION: ${TCC_LEGAL_VERSION:-}
+        TCC_LEGAL_EFFECTIVE_DATE: ${TCC_LEGAL_EFFECTIVE_DATE:-}
+    environment:
+      DATABASE_URL: file:/data/tcc.sqlite3
+      FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:?Configure o Firebase web}
+      TCC_ADMIN_SESSION_KEY_FILE: /run/secrets/admin_page_key
+      TCC_LEGAL_VERSION: ${TCC_LEGAL_VERSION:-}
+      TCC_LEGAL_EFFECTIVE_DATE: ${TCC_LEGAL_EFFECTIVE_DATE:-}
+    secrets: [admin_page_key]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m,mode=1777
+      - /app/.next/cache:rw,nosuid,nodev,size=64m,mode=0700,uid=1000,gid=1000
+    ports:
+      - "127.0.0.1:${TCC_LOOPBACK_PORT:-18083}:3000"
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+secrets:
+  admin_page_key:
+    file: /srv/secrets/tcc/admin-page.key
+networks:
+  tcc: {}

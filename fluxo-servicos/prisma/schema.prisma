@@ -16,6 +16,9 @@ enum Papel {
 enum StatusContratacao {
   PENDENTE
   ACEITA
+  AGENDADA
+  EM_VALIDACAO
+  REJEITADA
   EM_ANDAMENTO
   CONCLUIDA
   CANCELADA
@@ -27,7 +30,20 @@ enum StatusDenuncia {
   RESOLVIDA
 }
 
+enum Unidade {
+  FIXO
+  HORA
+  DIA
+  SEMANA
+  MES
+}
+
 model Usuario {
+  aceites LegalAcceptance[]
+  pedidosPrivacy PrivacyRequest[]
+  mensagens Mensagem[]
+  notas Nota[]
+  transicoes Transicao[]
   id          String    @id @default(uuid())
   nome        String
   email       String    @unique
@@ -45,9 +61,12 @@ model Usuario {
   avaliacoes        Avaliacao[]        @relation("AvaliacoesEscritas")
   denuncias         Denuncia[]         @relation("DenunciasFeitas")
   notificacoes      Notificacao[]
+  @@index([bloqueado, criadoEm, id])
+  @@index([bloqueado, papel, criadoEm, id])
 }
 
 model Perfil {
+  exibirContatos Boolean @default(false)
   id           String  @id @default(uuid())
   usuario      Usuario @relation(fields: [usuarioId], references: [id])
   usuarioId    String  @unique
@@ -79,6 +98,7 @@ model Categoria {
 }
 
 model Servico {
+  arquivadoEm DateTime?
   id           String    @id @default(uuid())
   contratado   Usuario   @relation("ServicosDoContratado", fields: [contratadoId], references: [id])
   contratadoId String
@@ -86,14 +106,41 @@ model Servico {
   categoriaId  String
   titulo       String
   descricao    String
+  precoCentavos Int?
+  unidade Unidade @default(FIXO)
+  adicionais Adicional[]
   preco        Float
   visivel      Boolean   @default(true)
   criadoEm     DateTime  @default(now())
 
   contratacoes Contratacao[]
+  @@index([contratadoId, criadoEm])
+  @@index([arquivadoEm, criadoEm, id])
+  @@index([arquivadoEm, visivel])
+}
+
+model Adicional {
+  id String @id @default(uuid())
+  servicoId String
+  servico Servico @relation(fields: [servicoId], references: [id], onDelete: Cascade)
+  nome String
+  descricao String
+  precoCentavos Int
+  ativo Boolean @default(true)
+  @@index([servicoId, ativo])
 }
 
 model Contratacao {
+  unidade Unidade @default(FIXO)
+  quantidade Int?
+  unitarioCentavos Int?
+  totalCentavos Int?
+  itens Json?
+  arquivoPagamento String?
+  arquivoConclusao String?
+  mensagens Mensagem[]
+  notas Nota[]
+  transicoes Transicao[]
   id                       String            @id @default(uuid())
   servico                  Servico           @relation(fields: [servicoId], references: [id])
   servicoId                String
@@ -108,6 +155,10 @@ model Contratacao {
   comprovanteConclusaoTipo String?
 
   avaliacoes Avaliacao[]
+  @@index([contratanteId, criadoEm])
+  @@index([servicoId, criadoEm])
+  @@index([criadoEm, id])
+  @@index([status, criadoEm, id])
 }
 
 model Avaliacao {
@@ -132,6 +183,9 @@ model Denuncia {
   motivo        String
   status        StatusDenuncia @default(PENDENTE)
   criadoEm      DateTime       @default(now())
+  @@index([criadoEm, id])
+  @@index([status, criadoEm, id])
+  @@index([denuncianteId, criadoEm, id])
 }
 
 model Notificacao {
@@ -141,4 +195,91 @@ model Notificacao {
   mensagem  String
   lida      Boolean  @default(false)
   criadoEm  DateTime @default(now())
+}
+
+model Mensagem {
+  id Int @id @default(autoincrement())
+  contratacaoId String
+  contratacao Contratacao @relation(fields: [contratacaoId], references: [id])
+  autorId String
+  autor Usuario @relation(fields: [autorId], references: [id])
+  conteudo String
+  criadoEm DateTime @default(now())
+  lida Boolean @default(false)
+  @@index([contratacaoId, lida, autorId])
+  @@index([contratacaoId, id])
+}
+
+model Nota {
+  id Int @id @default(autoincrement())
+  contratacaoId String
+  contratacao Contratacao @relation(fields: [contratacaoId], references: [id])
+  autorId String
+  autor Usuario @relation(fields: [autorId], references: [id])
+  conteudo String
+  criadoEm DateTime @default(now())
+  origem String @default("MANUAL")
+  transicaoId Int? @unique
+  transicao Transicao? @relation(fields: [transicaoId], references: [id])
+  @@index([contratacaoId, id])
+}
+
+model Transicao {
+  id Int @id @default(autoincrement())
+  contratacaoId String
+  contratacao Contratacao @relation(fields: [contratacaoId], references: [id])
+  autorId String
+  autor Usuario @relation(fields: [autorId], references: [id])
+  conteudo String
+  criadoEm DateTime @default(now())
+  anterior StatusContratacao?
+  destino StatusContratacao
+  evidencia String
+  nota Nota?
+  @@unique([contratacaoId, destino])
+  @@index([contratacaoId, id])
+}
+
+model LegalAcceptance {
+  usuarioId String
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+  documento String
+  versao String
+  tipo String
+  criadoEm DateTime @default(now())
+  @@id([usuarioId, documento, versao])
+  @@index([documento, versao, criadoEm])
+}
+
+model PrivacyRequest {
+  id String @id @default(uuid())
+  usuarioId String
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+  tipo String
+  status String @default("ABERTO")
+  motivo String?
+  resposta String?
+  abertoEm DateTime @default(now())
+  prazoEm DateTime?
+  atualizadoEm DateTime @updatedAt
+  acoes PrivacyAction[]
+  @@index([usuarioId, abertoEm, id])
+  @@index([status, abertoEm, id])
+  @@index([tipo, abertoEm, id])
+}
+
+model PrivacyAction {
+  id String @id @default(uuid())
+  pedidoId String
+  pedido PrivacyRequest @relation(fields: [pedidoId], references: [id])
+  operadorId String
+  acao String
+  justificativa String
+  criadoEm DateTime @default(now())
+  @@index([pedidoId, criadoEm, id])
+}
+
+model PrivacyDeletion {
+  digest String @id
+  concluidoEm DateTime @default(now())
 }

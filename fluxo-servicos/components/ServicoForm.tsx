@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { unidades } from "@/lib/fluxo";
+import type { Unidade } from "@/lib/api/types";
 import { apiFetch } from "@/lib/api/client";
 import type { Categoria, Servico } from "@/lib/api/types";
 
@@ -18,6 +20,14 @@ export function ServicoForm({ categorias, inicial, onSalvo, onCancelar }: Props)
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
   const [descricao, setDescricao] = useState(inicial?.descricao ?? "");
   const [preco, setPreco] = useState(inicial ? String(inicial.preco) : "");
+  const [unidade, setUnidade] = useState<Unidade>(inicial?.unidade ?? "FIXO");
+  const [adicionais, setAdicionais] = useState(() => (inicial?.adicionais ?? []).map(a => ({
+    chave: a.id, id: a.id as string | undefined, nome: a.nome, descricao: a.descricao,
+    preco: String(a.precoCentavos / 100), ativo: a.ativo,
+  })));
+  function editar(indice: number, mudanca: Partial<(typeof adicionais)[number]>) {
+    setAdicionais(itens => itens.map((item, i) => i === indice ? { ...item, ...mudanca } : item));
+  }
   const [categoriaId, setCategoriaId] = useState(inicial?.categoria.id ?? categorias[0]?.id ?? "");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -27,7 +37,7 @@ export function ServicoForm({ categorias, inicial, onSalvo, onCancelar }: Props)
     setSalvando(true);
     setErro(null);
 
-    const corpo = JSON.stringify({ titulo, descricao, preco: Number(preco), categoriaId });
+    const corpo = JSON.stringify({ titulo, descricao, preco, categoriaId, unidade, adicionais });
 
     try {
       const data = inicial
@@ -107,6 +117,25 @@ export function ServicoForm({ categorias, inicial, onSalvo, onCancelar }: Props)
           )}
         </label>
       </div>
+
+      <label className="grid gap-1 text-sm">Cobrar por
+        <select className={inputClasse} value={unidade} onChange={e => setUnidade(e.target.value as Unidade)}>
+          {Object.entries(unidades).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+        </select>
+      </label>
+      <fieldset className="space-y-3">
+        <legend className="font-medium">Adicionais por contratação</legend>
+        {adicionais.map((a, i) => <div key={a.chave} className="grid gap-2 rounded-lg bg-[#f7f8fc] p-3">
+          <label>Nome <input required maxLength={100} className={inputClasse} value={a.nome} onChange={e => editar(i, { nome: e.target.value })} /></label>
+          <label>Descrição <input required maxLength={500} className={inputClasse} value={a.descricao} onChange={e => editar(i, { descricao: e.target.value })} /></label>
+          <label>Valor (R$) <input required type="number" min="0.01" step="0.01" className={inputClasse} value={a.preco} onChange={e => editar(i, { preco: e.target.value })} /></label>
+          <label><input type="checkbox" checked={a.ativo} onChange={e => editar(i, { ativo: e.target.checked })} /> Disponível para contratação</label>
+          {!a.id && <button type="button" onClick={() => setAdicionais(itens => itens.filter(item => item.chave !== a.chave))}>Remover adicional</button>}
+        </div>)}
+        <button type="button" className="text-sm font-bold underline" disabled={adicionais.length >= 40} onClick={() => setAdicionais(itens => [...itens, {
+          chave: String(Date.now()), id: undefined, nome: "", descricao: "", preco: "", ativo: true,
+        }])}>Adicionar opção</button>
+      </fieldset>
 
       {erro && <p className="text-sm text-[#314c53]">{erro}</p>}
 

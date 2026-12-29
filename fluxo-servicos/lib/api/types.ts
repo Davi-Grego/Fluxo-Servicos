@@ -1,8 +1,13 @@
-export type StatusContratacao = "PENDENTE" | "ACEITA" | "EM_ANDAMENTO" | "CONCLUIDA" | "CANCELADA";
+import type { Unidade, StatusContratacao } from "@prisma/client";
+export type { Unidade, StatusContratacao };
+export type Item = { id: string; nome: string; descricao: string; precoCentavos: number };
+export type Opcao = Item & { ativo: boolean };
 
 export type Categoria = { id: string; nome: string };
 
 export type Servico = {
+  unidade: Unidade;
+  adicionais?: Opcao[];
   id: string;
   titulo: string;
   descricao: string;
@@ -23,6 +28,13 @@ export type AvaliacaoContratacao = {
 };
 
 export type Contratacao = {
+  parte: import("@/lib/fluxo").Parte;
+  unidade: Unidade;
+  quantidade: number | null;
+  unitarioCentavos: number | null;
+  totalCentavos: number | null;
+  itens: Item[] | null;
+  naoLidas: number;
   id: string;
   status: StatusContratacao;
   criadoEm: string;

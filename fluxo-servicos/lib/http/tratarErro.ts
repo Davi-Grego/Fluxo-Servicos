@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { NaoEncontradoError, NaoAutorizadoError, RegraDeNegocioError } from "@/lib/errors";
-import { TokenInvalidoError, ContaBloqueadaError } from "@/lib/services/authService";
+import { TokenInvalidoError, ContaBloqueadaError, TermosPendentesError } from "@/lib/services/authService";
 import { SemTokenError } from "@/lib/auth/getUsuarioAutenticado";
  
 // Único lugar que traduz erro de domínio em status HTTP.
@@ -8,6 +8,7 @@ export function tratarErro(err: unknown) {
   if (err instanceof SemTokenError || err instanceof TokenInvalidoError) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
   }
+  if (err instanceof TermosPendentesError) return NextResponse.json({ error: "Leia e aceite os Termos de Uso.", termosPendentes: true }, { status: 428 });
   if (err instanceof ContaBloqueadaError) {
     return NextResponse.json({ error: "Conta bloqueada" }, { status: 403 });
   }

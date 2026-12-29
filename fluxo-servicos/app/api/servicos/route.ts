@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { servicoService } from "@/lib/services/servicoService";
+import { categoriaService } from "@/lib/services/categoriaService";
 import { getUsuarioAutenticado } from "@/lib/auth/getUsuarioAutenticado";
 import { tratarErro } from "@/lib/http/tratarErro";
 
@@ -11,12 +12,16 @@ export async function GET(req: NextRequest) {
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
     const meus = searchParams.get("meus") === "1";
 
-    const servicos = await servicoService.listarServicos({
+    const consulta = servicoService.listarServicos({
       contratadoId: meus ? usuario.id : undefined,
       publico: !meus,
       page,
     });
-    return NextResponse.json({ servicos });
+    if (meus && searchParams.get("incluir") === "categorias") {
+      const [servicos, categorias] = await Promise.all([consulta, categoriaService.listar()]);
+      return NextResponse.json({ servicos, categorias });
+    }
+    return NextResponse.json({ servicos: await consulta });
   } catch (err) {
     return tratarErro(err);
   }
@@ -30,7 +35,9 @@ export async function POST(req: NextRequest) {
     const servico = await servicoService.criarServico({
       titulo: body.titulo,
       descricao: body.descricao,
-      preco: Number(body.preco),
+      preco: body.preco,
+      unidade: body.unidade,
+      adicionais: body.adicionais,
       categoriaId: body.categoriaId,
       contratadoId: usuario.id,
     });

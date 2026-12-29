@@ -7,6 +7,7 @@ const selectPerfil = {
     fotoUrl: true,
     fotoMimeType: true,
     telefone: true,
+    exibirContatos: true,
     localizacao: true,
 } as const;
 
@@ -34,6 +35,7 @@ export const perfilRepository = {
                 fotoUrl: true,
                 fotoMimeType: true,
                 telefone: true,
+    exibirContatos: true,
                 localizacao: true,
             },
         });

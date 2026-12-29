@@ -4,15 +4,14 @@ import { type FormEvent, useState } from "react";
 import { apiFetch } from "@/lib/api/client";
 import { apiFetchArquivo } from "@/lib/api/download";
 import type { Contratacao } from "@/lib/api/types";
+import { acoes, comprovantes, etapas, unidades, type TipoComprovante } from "@/lib/fluxo";
+import { formatarPreco, STATUS_LABEL } from "@/lib/format";
 import AvaliacaoModal from "./AvaliacaoModal";
 
 interface Props {
   contratacao: Contratacao;
-  usuarioAtualId: string;
-  onUpdate: () => void;
+  onUpdate: (c: Contratacao) => void;
 }
-
-type TipoComprovante = "pagamento" | "conclusao";
 
 const extensaoPorTipo: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -21,24 +20,29 @@ const extensaoPorTipo: Record<string, string> = {
   "application/pdf": "pdf",
 };
 
-export default function ContratacaoActions({ contratacao, usuarioAtualId, onUpdate }: Props) {
+export default function ContratacaoActions({ contratacao, onUpdate }: Props) {
   const [modalAberto, setModalAberto] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [justificativa, setJustificativa] = useState("");
   const [erro, setErro] = useState("");
 
-  const isContratado = contratacao.servico.contratadoId === usuarioAtualId;
-  const podeAnexarPagamento =
-    !isContratado && ["ACEITA", "EM_ANDAMENTO"].includes(contratacao.status);
-  const podeAnexarConclusao = isContratado && contratacao.status === "EM_ANDAMENTO";
-  const podeFinalizar =
-    isContratado &&
-    contratacao.status === "EM_ANDAMENTO" &&
-    Boolean(contratacao.comprovantePagamentoUrl && contratacao.comprovanteConclusaoUrl);
+  const { parte, status } = contratacao;
+  const podeAnexar = (tipo: TipoComprovante) =>
+    comprovantes[tipo].parte === parte && comprovantes[tipo].etapas.includes(status);
+  const podeAnexarPagamento = podeAnexar("pagamento");
+  const podeAnexarConclusao = podeAnexar("conclusao");
+  const opcoes = acoes[status]?.filter(acao => acao.parte === parte) ?? [];
+  const etapa = etapas.indexOf(contratacao.status);
+  async function atualizar() {
+    const { contratacao: atual } = await apiFetch<{ contratacao: Contratacao }>(`/api/contratacoes/${contratacao.id}`);
+    onUpdate(atual);
+  }
 
   async function anexarComprovante(event: FormEvent<HTMLFormElement>, tipo: TipoComprovante) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    if (!formData.get("comprovante")) {
+    const arquivo = formData.get("comprovante");
+    if (!(arquivo instanceof File) || !arquivo.size) {
       setErro("Selecione um arquivo para anexar.");
       return;
     }
@@ -48,9 +52,9 @@ export default function ContratacaoActions({ contratacao, usuarioAtualId, onUpda
     try {
       await apiFetch(`/api/contratacoes/${contratacao.id}/comprovantes/${tipo}`, {
         method: "POST",
-        body: formData,
+        body: arquivo,
       });
-      onUpdate();
+      await atualizar();
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : "Não foi possível anexar o comprovante.");
     } finally {
@@ -78,17 +82,18 @@ export default function ContratacaoActions({ contratacao, usuarioAtualId, onUpda
     }
   }
 
-  async function alterarStatus(novoStatus: string) {
-    if (!confirm(`Deseja alterar o status para ${novoStatus}?`)) return;
+  async function alterarStatus(novoStatus: Contratacao["status"]) {
+    if (!confirm(`Registrar sua confirmação para “${STATUS_LABEL[novoStatus]}”?`)) return;
 
     setLoading(true);
     setErro("");
     try {
-      await apiFetch(`/api/contratacoes/${contratacao.id}`, {
+      const resposta = await apiFetch<{ contratacao: Contratacao }>(`/api/contratacoes/${contratacao.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ status: novoStatus }),
+        body: JSON.stringify({ status: novoStatus, anterior: contratacao.status, justificativa, confirmado: true }),
       });
-      onUpdate();
+      setJustificativa("");
+      onUpdate(resposta.contratacao);
     } catch (err: unknown) {
       setErro(err instanceof Error ? err.message : "Não foi possível atualizar o status.");
     } finally {
@@ -98,59 +103,28 @@ export default function ContratacaoActions({ contratacao, usuarioAtualId, onUpda
 
   return (
     <div className="mt-4 flex flex-col gap-4">
-      {contratacao.status === "PENDENTE" && (
-        <div className="flex flex-wrap gap-2">
-          {isContratado ? (
-            <>
-              <button
-                onClick={() => alterarStatus("CANCELADA")}
-                disabled={loading}
-                className="rounded-sm border border-red-600/30 px-4 py-2 text-xs font-bold uppercase tracking-widest text-red-600 hover:bg-red-50 disabled:opacity-50"
-              >
-                Recusar
-              </button>
-              <button
-                onClick={() => alterarStatus("ACEITA")}
-                disabled={loading}
-                className="rounded-sm bg-[#5a7f78] px-4 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-[#314c53] disabled:opacity-50"
-              >
-                Aceitar solicitação
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={() => alterarStatus("CANCELADA")}
-              disabled={loading}
-              className="rounded-sm border border-red-600/30 px-4 py-2 text-xs font-bold uppercase tracking-widest text-red-600 hover:bg-red-50 disabled:opacity-50"
-            >
-              Cancelar solicitação
-            </button>
-          )}
-        </div>
-      )}
-
-      {contratacao.status === "ACEITA" && (
-        <div className="flex flex-wrap items-center gap-3">
-          {isContratado && (
-            <button
-              onClick={() => alterarStatus("EM_ANDAMENTO")}
-              disabled={loading}
-              className="rounded-sm bg-[#bbdec6] px-4 py-2 text-xs font-bold uppercase tracking-widest text-[#010300] hover:bg-[#5a7f78] hover:text-white disabled:opacity-50"
-            >
-              Iniciar serviço
-            </button>
-          )}
-          <button
-            onClick={() => alterarStatus("CANCELADA")}
-            disabled={loading}
-            className="rounded-sm border border-red-600/30 px-4 py-2 text-xs font-bold uppercase tracking-widest text-red-600 hover:bg-red-50 disabled:opacity-50"
-          >
-            Cancelar contratação
-          </button>
-        </div>
-      )}
-
-      {(contratacao.status === "ACEITA" || contratacao.status === "EM_ANDAMENTO") && (
+      <section className="space-y-2 text-sm">
+        {contratacao.totalCentavos !== null && contratacao.unitarioCentavos !== null ? <>
+          <p>{contratacao.quantidade} × {formatarPreco(contratacao.unitarioCentavos / 100)} por {unidades[contratacao.unidade]}</p>
+          {contratacao.itens?.map(i => <p key={i.id}>{i.nome} · {formatarPreco(i.precoCentavos / 100)} <small>{i.descricao}</small></p>)}
+          <strong>Total acordado {formatarPreco(contratacao.totalCentavos / 100)}</strong>
+        </> : <p>Contratação anterior ao registro de preços. Valor acordado indisponível.</p>}
+        <p className="pt-2 font-bold">{STATUS_LABEL[contratacao.status]}</p>
+        {etapa >= 0 && <ol className="flex flex-wrap gap-1" aria-label="Etapas da contratação">
+          {["Solicitado", ...etapas.map(e => STATUS_LABEL[e])].map((nome, indice) =>
+            <li key={nome} aria-current={indice === etapa + 1 ? "step" : undefined}
+              className={`rounded px-2 py-1 text-xs ${indice <= etapa + 1 ? "bg-[#314c53] text-white" : "bg-[#f7f8fc] text-[#314c53]"}`}>{nome}</li>)}
+        </ol>}
+      </section>
+      {!!opcoes.length && <div className="space-y-2">
+        <label className="text-sm">Justificativa{contratacao.status === "ACEITA" && " com data e horário combinados"}
+          <textarea className="block w-full rounded border p-2" value={justificativa} maxLength={2000} onChange={e => setJustificativa(e.target.value)} />
+        </label>
+        <div className="flex flex-wrap gap-2">{opcoes.map(a => <button key={a.destino} type="button"
+          className="rounded bg-[#314c53] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+          disabled={loading || !justificativa.trim()} onClick={() => alterarStatus(a.destino)}>{a.rotulo}</button>)}</div>
+      </div>}
+      {["ACEITA", "AGENDADA", "EM_ANDAMENTO", "EM_VALIDACAO"].includes(contratacao.status) && (
         <section className="grid gap-4 rounded-xl border border-[#314c53]/10 bg-[#f7f8fc] p-4 sm:grid-cols-2">
           <div className="space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#314c53]">Comprovante de pagamento</h4>
@@ -212,25 +186,8 @@ export default function ContratacaoActions({ contratacao, usuarioAtualId, onUpda
         </section>
       )}
 
-      {contratacao.status === "EM_ANDAMENTO" && isContratado && (
-        <div>
-          <button
-            onClick={() => alterarStatus("CONCLUIDA")}
-            disabled={loading || !podeFinalizar}
-            className="rounded-sm bg-[#010300] px-4 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-[#314c53] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Finalizar contratação
-          </button>
-          {!podeFinalizar && (
-            <p className="mt-2 text-xs text-[#314c53]/70">
-              Para finalizar, anexe os comprovantes de pagamento e de conclusão.
-            </p>
-          )}
-        </div>
-      )}
-
       {contratacao.status === "CONCLUIDA" &&
-        !isContratado &&
+        parte === "contratante" &&
         !contratacao.avaliacaoFeitaPeloUsuario && (
           <button
             onClick={() => setModalAberto(true)}
@@ -265,13 +222,20 @@ export default function ContratacaoActions({ contratacao, usuarioAtualId, onUpda
         </div>
       )}
 
+      {contratacao.avaliacoes.length > 0 && <section aria-label="Avaliações" className="space-y-2">
+        <h3 className="font-semibold">Avaliações</h3>
+        {contratacao.avaliacoes.map(avaliacao => <article key={avaliacao.id} className="rounded border p-3 text-sm">
+          <p>{avaliacao.autor.nome} · {avaliacao.nota}/5</p>
+          {avaliacao.comentario && <p className="whitespace-pre-wrap break-words">{avaliacao.comentario}</p>}
+        </article>)}
+      </section>}
       {erro && <p className="text-sm font-bold text-red-600" role="alert">{erro}</p>}
 
       {modalAberto && (
         <AvaliacaoModal
           contratacaoId={contratacao.id}
           onClose={() => setModalAberto(false)}
-          onSuccess={onUpdate}
+          onSuccess={() => atualizar().catch(() => setErro("Atualize para visualizar a avaliação."))}
         />
       )}
     </div>

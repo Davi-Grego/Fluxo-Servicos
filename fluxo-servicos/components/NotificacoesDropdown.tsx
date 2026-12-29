@@ -34,8 +34,11 @@ export default function NotificacoesDropdown() {
   return (
     <div className="relative font-mono">
       <button 
+        type="button"
+        aria-label="Notificações"
+        aria-expanded={aberto}
         onClick={() => setAberto(!aberto)}
-        className="relative p-2 text-[#314c53] hover:text-[#5a7f78] transition-colors"
+        className="relative flex min-h-11 min-w-11 items-center justify-center rounded-md text-[#bbdec6] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#bbdec6]"
       >
         <Bell className="w-6 h-6" />
         {notificacoes.length > 0 && (
@@ -44,21 +47,21 @@ export default function NotificacoesDropdown() {
       </button>
 
       {aberto && (
-       <div className="absolute left-0 bottom-full mb-2 w-80 bg-[#f7f8fc] border border-[#314c53]/20 rounded-lg shadow-xl z-50 overflow-hidden origin-bottom-left">
+       <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw_-_2rem)] bg-[#f7f8fc] border border-[#314c53]/20 rounded-lg shadow-xl overflow-hidden lg:bottom-full lg:left-0 lg:right-auto lg:top-auto lg:mb-2 lg:mt-0">
           <div className="p-4 border-b border-[#314c53]/10 bg-[#bbdec6]/10">
             <h3 className="font-black text-sm uppercase tracking-widest text-[#010300]">Notificações</h3>
           </div>
           
-          <div className="max-h-80 overflow-y-auto">
+          <div className="max-h-[min(20rem,65dvh)] overflow-y-auto">
             {notificacoes.length === 0 ? (
               <p className="p-6 text-center text-xs font-bold text-[#314c53]/60 uppercase">Nenhuma notificação</p>
             ) : (
               notificacoes.map((notif) => (
                 <div key={notif.id} className="p-4 border-b border-[#314c53]/5 hover:bg-black/5 flex justify-between gap-4 items-start">
-                  <p className="text-sm text-[#314c53]">{notif.mensagem}</p>
+                  <p className="min-w-0 wrap-anywhere text-sm text-[#314c53]">{notif.mensagem}</p>
                   <button 
                     onClick={() => marcarComoLida(notif.id)}
-                    className="text-[10px] font-bold uppercase text-[#5a7f78] hover:text-[#010300]"
+                    className="min-h-11 shrink-0 text-[10px] font-bold uppercase text-[#5a7f78] hover:text-[#010300]"
                   >
                     Lida
                   </button>
